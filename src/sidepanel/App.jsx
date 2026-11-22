@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { asVarbankTab, getActiveVarbankTab } from './api.js';
 import { useSettings } from './state/settings.js';
 import { useConversations } from './state/conversations.js';
 import TablesView from './tables/TablesView.jsx';
+import HpoView from './hpo/HpoView.jsx';
 import ChatView from './chat/ChatView.jsx';
 import SettingsView from './settings/SettingsView.jsx';
 import { TextSizeStepper, useApplyTextSize } from './settings/TextSize.jsx';
 
 const VIEWS = [
   ['tables', 'Tables'],
+  ['hpo', 'HPO'],
   ['chat', 'Chat'],
   ['settings', 'Settings'],
 ];
@@ -42,6 +44,11 @@ export default function App() {
   const [settings, updateSettings] = useSettings();
   const store = useConversations(settings?.saveHistory);
   useApplyTextSize(settings?.textSize);
+  // HPO eşikleri ayarlardan gelir; nesne yalnızca değerler değişince yenilenir.
+  const hpoThresholds = useMemo(
+    () => ({ minQuality: settings?.hpoMinQuality ?? 0.3, minIc: settings?.hpoMinIc ?? 0.5 }),
+    [settings?.hpoMinQuality, settings?.hpoMinIc],
+  );
 
   const refreshTab = useCallback(() => {
     // null = "Varbank sekmesi yok"; undefined yalnızca ilk yükleme. Aynı sekmeyse nesneyi koru
@@ -103,10 +110,13 @@ export default function App() {
           {/* key yok: sekme algılaması bir an boş dönse de seçimler korunur (TablesView sekme değişimini kendisi izler). */}
           <TablesView tab={tab} onAttach={attach} />
         </div>
+        {/* HPO da gizlenip korunur: sekme değişince terimler ve sonuç kaybolmasın. */}
+        <div hidden={view !== 'hpo'}>
+          <HpoView tab={tab} onAttach={attach} maxChars={settings.maxAttachmentChars} thresholds={hpoThresholds} />
+        </div>
         <div hidden={view !== 'chat'} className="fill">
           <ChatView
             settings={settings}
-            update={updateSettings}
             store={store}
             pendingData={pendingData}
             setPendingData={setPendingData}

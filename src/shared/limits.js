@@ -1,4 +1,4 @@
-// Tüm sayısal sınırlar tek yerde. Ayarlar ekranı yalnızca USER_ADJUSTABLE değerlerini değiştirebilir.
+// Tüm sayısal sınırlar tek yerde.
 
 export const LIMITS = Object.freeze({
   // Çıkarma
@@ -7,21 +7,20 @@ export const LIMITS = Object.freeze({
   MAX_COLUMNS: 100,
   MAX_HEADER_CHARS: 80,
 
-  // AI'ya gönderim
-  // ~3.000 token. Groq'un ücretsiz planı dakikada 8.000 token'a izin verdiği için düşük tutulur.
+  // HPO filtresi: Varbank'ın sayfa boyutu kutusundaki en büyük seçenek 10000
+  MAX_HPO_ROWS: 10_000,
+  MAX_HPO_TERMS: 100,
+
+  // AI'ya gönderim. Groq'un ücretsiz planı dakikada 8.000 token'a izin veriyor:
+  // varsayılan ~3.000 token, üst sınır ~4.500 token. Sunucu (schemas.py) eski sürümler
+  // bozulmasın diye hâlâ 120.000 karaktere kadar kabul ediyor.
   DEFAULT_MAX_ATTACHMENT_CHARS: 12_000,
   MIN_MAX_ATTACHMENT_CHARS: 2_000,
-  HARD_MAX_ATTACHMENT_CHARS: 120_000,
+  HARD_MAX_ATTACHMENT_CHARS: 16_000,
   MAX_USER_MESSAGE_CHARS: 8_000,
-  // Model bağlamından bağımsız, istemci tarafı toplam istek tavanı (karakter)
-  MAX_REQUEST_CHARS: 200_000,
-  DEFAULT_CONTEXT_TOKENS: 32_000,
-  RESPONSE_TOKEN_RESERVE: 2_048,
-  DEFAULT_MAX_COMPLETION_TOKENS: 2_048,
 
   // Depolama
   MAX_CONVERSATIONS: 50,
-  MAX_STORED_ATTACHMENT_CHARS: 60_000,
 });
 
 export function clampAttachmentChars(value) {

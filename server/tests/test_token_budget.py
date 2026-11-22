@@ -70,3 +70,23 @@ def test_rate_limit_event_carries_retry_time(monkeypatch, client):
     monkeypatch.setattr(graph_module, "llm_with_tools", RateLimitedLLM())
     events = read_events(client.post("/chat", json={"thread_id": new_thread(), "message": "hi"}))
     assert events == [("error", {"code": "RATE_LIMIT", "retry_after": 12})]
+
+
+def test_table_message_is_kept_in_follow_up_questions(monkeypatch):
+    # Tablo eki geçmiş sınırından büyük; takip sorusunda model tabloyu yine görmeli.
+    recorder = RecordingLLM()
+    monkeypatch.setattr(graph_module, "llm_with_tools", recorder)
+    table = HumanMessage("<<<VARBANK_DATA\n" + "ATP1A3\tMISSENSE\n" * 2000 + "VARBANK_DATA>>>\n\nWhich gene?")
+    messages = [table, AIMessage("ATP1A3."), HumanMessage("And its class?")]
+    graph_module.agent({"messages": messages})
+    sent = [m.content for m in recorder.seen]
+    assert sent[1] == table.content
+    assert sent[-1] == "And its class?"
+
+
+def test_without_table_old_messages_are_still_trimmed(monkeypatch):
+    recorder = RecordingLLM()
+    monkeypatch.setattr(graph_module, "llm_with_tools", recorder)
+    messages = [HumanMessage("x" * 50_000), AIMessage("ok"), HumanMessage("short question")]
+    graph_module.agent({"messages": messages})
+    assert [m.content for m in recorder.seen[1:]] == ["short question"]

@@ -35,9 +35,26 @@ def allow_request(ip: str) -> bool:
         return True
 
 
+HPO_DOWNLOADS_PER_HOUR = 10  # paket ~1,7 MB; eklenti normalde yalnızca yeni sürüm çıkınca indirir
+hpo_downloads = defaultdict(deque)  # ip -> son indirmelerin zamanları
+
+
+def allow_hpo_download(ip: str) -> bool:
+    now = time.time()
+    with lock:
+        times = hpo_downloads[ip]
+        while times and now - times[0] > 3600:  # bir saatten eski kayıtları at
+            times.popleft()
+        if len(times) >= HPO_DOWNLOADS_PER_HOUR:
+            return False
+        times.append(now)
+        return True
+
+
 def reset():
     # Testler için: sayaçları sıfırlar.
     with lock:
         recent_requests.clear()
+        hpo_downloads.clear()
         daily["date"] = ""
         daily["count"] = 0

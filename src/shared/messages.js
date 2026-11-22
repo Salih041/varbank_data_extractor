@@ -8,6 +8,8 @@ export const MSG = Object.freeze({
   LIST_GRIDS: 'LIST_GRIDS',
   PREVIEW_ROWS: 'PREVIEW_ROWS',
   EXTRACT: 'EXTRACT',
+  EXTRACT_FOR_HPO: 'EXTRACT_FOR_HPO', // varyant tablosunun bütün satırları, HPO filtresinin sütunlarıyla
+  READ_HPO_TERMS: 'READ_HPO_TERMS', // Varbank'ın HPO kutusundaki (textarea#HPOlist) kodlar
   // panel -> background
   GET_KEY_STATUS: 'GET_KEY_STATUS',
   SET_ACCESS_KEY: 'SET_ACCESS_KEY',

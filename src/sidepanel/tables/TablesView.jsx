@@ -6,6 +6,7 @@ import { MSG } from '../../shared/messages.js';
 import { LIMITS } from '../../shared/limits.js';
 import { errorText, sendToTab } from '../api.js';
 import { copyText, downloadJson, toJson } from './exporters.js';
+import { KEY_VARIANT_COLUMNS, SAMPLE_COLUMN_RE } from '../../shared/varbankColumns.js';
 
 const PREFS_KEY = 'columnPrefs';
 
@@ -207,8 +208,14 @@ function RowSelector({ grid, rowMode, setRowMode, manualIds, setManualIds, previ
   );
 }
 
+// Önemli varyant sütunları ve numune genotip sütunları.
+export function keyVariantColumnKeys(columns) {
+  return columns.filter((c) => KEY_VARIANT_COLUMNS.includes(c.label) || SAMPLE_COLUMN_RE.test(c.label)).map((c) => c.key);
+}
+
 function ColumnPicker({ columns, selected, onChange }) {
   const [filter, setFilter] = useState('');
+  const keyColumns = keyVariantColumnKeys(columns);
   const shown = columns.filter((c) => c.label.toLowerCase().includes(filter.toLowerCase()));
   const toggle = (key, on) => {
     const next = new Set(selected);
@@ -241,6 +248,16 @@ function ColumnPicker({ columns, selected, onChange }) {
             <button type="button" className="link" onClick={() => onChange(new Set())}>
               None
             </button>
+            {keyColumns.length > 0 && (
+              <button
+                type="button"
+                className="link"
+                title="Chr, Start, End, Ref, Alt, HGNC, ConseqClass, MutCDNA, MutProt, VarFreq, pLI, Ih_wt/het/hom and the sample genotype column"
+                onClick={() => onChange(new Set(keyColumns))}
+              >
+                Key variant columns
+              </button>
+            )}
           </div>
           <div className="column-list">
             {shown.map((c) => (

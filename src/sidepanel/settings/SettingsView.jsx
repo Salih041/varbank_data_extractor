@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { MSG } from '../../shared/messages.js';
 import { LIMITS } from '../../shared/limits.js';
 import { formatTokens, estimateTokens } from '../../shared/tokens.js';
-import { DEFAULT_SETTINGS } from '../../shared/config.js';
+import { DEFAULT_SETTINGS, HPO_THRESHOLD_RANGES } from '../../shared/config.js';
 import { errorText, sendToBackground } from '../api.js';
 import { TextSizePicker } from './TextSize.jsx';
 
@@ -102,6 +102,15 @@ function PrivacySettings({ settings, update, onClearHistory }) {
         />
         Ask for confirmation before every data send
       </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={settings.excludeIdColumns}
+          disabled={!settings.allowAiData}
+          onChange={(e) => update({ excludeIdColumns: e.target.checked })}
+        />
+        Do not send sample name / ID columns (e.g. the "A:PRID…" genotype column)
+      </label>
       <label className="field">
         <span className="field-label value-label">
           <span>Max data sent to AI</span>
@@ -173,16 +182,71 @@ function AppearanceSettings({ settings, update }) {
   );
 }
 
+function HpoSettings({ settings, update }) {
+  const changed =
+    settings.hpoMinQuality !== DEFAULT_SETTINGS.hpoMinQuality || settings.hpoMinIc !== DEFAULT_SETTINGS.hpoMinIc;
+  const quality = HPO_THRESHOLD_RANGES.hpoMinQuality;
+  const ic = HPO_THRESHOLD_RANGES.hpoMinIc;
+
+  return (
+    <fieldset className="box">
+      <legend>HPO filter</legend>
+      <label className="field">
+        <span className="field-label value-label">
+          <span>Minimum match quality</span>
+          <span className="value">{settings.hpoMinQuality.toFixed(2)}</span>
+        </span>
+        <input
+          type="range"
+          min={quality.min}
+          max={quality.max}
+          step={quality.step}
+          value={settings.hpoMinQuality}
+          onChange={(e) => update({ hpoMinQuality: Number(e.target.value) })}
+        />
+      </label>
+      <p className="hint">
+        A patient term counts as matched when the shared phenotype is at least this specific. 1.00 accepts only exact
+        matches; lower values also accept broader, related phenotypes.
+      </p>
+      <label className="field">
+        <span className="field-label value-label">
+          <span>Minimum term specificity (IC)</span>
+          <span className="value">{settings.hpoMinIc.toFixed(1)}</span>
+        </span>
+        <input
+          type="range"
+          min={ic.min}
+          max={ic.max}
+          step={ic.step}
+          value={settings.hpoMinIc}
+          onChange={(e) => update({ hpoMinIc: Number(e.target.value) })}
+        />
+      </label>
+      <p className="hint">Patient terms less specific than this are skipped as too general.</p>
+      <div className="row-actions">
+        <span className="hint spacer">Changes apply the next time you click “Filter variants”.</span>
+        {changed && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => update({ hpoMinQuality: DEFAULT_SETTINGS.hpoMinQuality, hpoMinIc: DEFAULT_SETTINGS.hpoMinIc })}
+          >
+            Reset to default (0.30 / 0.5)
+          </button>
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
 export default function SettingsView({ settings, update, onClearHistory }) {
   return (
     <div className="settings-view">
       <AppearanceSettings settings={settings} update={update} />
+      <HpoSettings settings={settings} update={update} />
       <AccessKeyForm />
       <PrivacySettings settings={settings} update={update} onClearHistory={onClearHistory} />
-      <p className="hint">
-        Varbank data may contain patient/sample health data. Check your institution's data protection rules before
-        sending data to AI.
-      </p>
     </div>
   );
 }

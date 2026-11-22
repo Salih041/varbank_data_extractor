@@ -49,9 +49,27 @@ describe('ayarlar', () => {
   it('tablo sınırı varsayılanı 12.000; eski varsayılan 40.000 yeniye çekilir', () => {
     expect(normalize({}).maxAttachmentChars).toBe(12_000);
     expect(normalize({ maxAttachmentChars: 40_000 }).maxAttachmentChars).toBe(12_000);
-    // Kullanıcının elle seçtiği değer korunur.
-    expect(normalize({ maxAttachmentChars: 20_000 }).maxAttachmentChars).toBe(20_000);
-    expect(normalize({ settingsVersion: 2, maxAttachmentChars: 40_000 }).maxAttachmentChars).toBe(40_000);
+    // Kullanıcının elle seçtiği değer korunur; Groq sınırı yüzünden en fazla 16.000.
+    expect(normalize({ maxAttachmentChars: 14_000 }).maxAttachmentChars).toBe(14_000);
+    expect(normalize({ maxAttachmentChars: 20_000 }).maxAttachmentChars).toBe(16_000);
+    expect(normalize({ settingsVersion: 2, maxAttachmentChars: 40_000 }).maxAttachmentChars).toBe(16_000);
+  });
+});
+
+describe('veri gönderimi ayarları', () => {
+  it('varsayılan: gönderim açık, onay ve kimlik sütunu çıkarma kapalı', () => {
+    expect(normalize({})).toMatchObject({ allowAiData: true, askEveryTime: false, excludeIdColumns: false });
+  });
+
+  it('eski sürümün kapalı gönderim/açık onay ayarı yeni varsayılana geçer, yeni sürümde seçim korunur', () => {
+    expect(normalize({ settingsVersion: 2, allowAiData: false, askEveryTime: true })).toMatchObject({
+      allowAiData: true,
+      askEveryTime: false,
+    });
+    expect(normalize({ settingsVersion: 3, allowAiData: false, askEveryTime: true })).toMatchObject({
+      allowAiData: false,
+      askEveryTime: true,
+    });
   });
 });
 
@@ -119,5 +137,27 @@ describe('konuşma silme', () => {
   it('yeni konuşmanın kimliği sunucu için geçerli bir UUID', () => {
     const { result } = renderHook(() => useConversations(false));
     return waitFor(() => expect(result.current.current?.id).toMatch(/^[0-9a-f-]{36}$/));
+  });
+});
+
+describe('HPO filtresi ayarları', () => {
+  it('varsayılanlar 0,3 ve 0,5; aralık dışı ve bozuk değerler düzeltilir', () => {
+    expect(normalize({})).toMatchObject({ hpoMinQuality: 0.3, hpoMinIc: 0.5 });
+    expect(normalize({ hpoMinQuality: 0.7, hpoMinIc: 1.2 })).toMatchObject({ hpoMinQuality: 0.7, hpoMinIc: 1.2 });
+    expect(normalize({ hpoMinQuality: 5, hpoMinIc: -1 })).toMatchObject({ hpoMinQuality: 1, hpoMinIc: 0 });
+    expect(normalize({ hpoMinQuality: 'abc', hpoMinIc: null })).toMatchObject({ hpoMinQuality: 0.3, hpoMinIc: 0 });
+  });
+
+  it('kaydırıcılar ayarı günceller, varsayılana dön düğmesi değişiklik varsa görünür', () => {
+    const update = vi.fn();
+    const { rerender } = render(<SettingsView settings={normalize({})} update={update} onClearHistory={() => {}} />);
+    expect(screen.queryByRole('button', { name: /Reset to default \(0.30/ })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/Minimum match quality/), { target: { value: '0.5' } });
+    expect(update).toHaveBeenCalledWith({ hpoMinQuality: 0.5 });
+
+    rerender(<SettingsView settings={normalize({ hpoMinQuality: 0.5 })} update={update} onClearHistory={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Reset to default \(0.30/ }));
+    expect(update).toHaveBeenLastCalledWith({ hpoMinQuality: 0.3, hpoMinIc: 0.5 });
   });
 });

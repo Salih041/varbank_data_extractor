@@ -3,8 +3,8 @@
 
 import { estimateTokens } from '../../shared/tokens.js';
 
-// Kişiyi/numuneyi tanımlayabilecek sütunlar. Varsayılan olarak AI'ya gönderilmez
-// (JSON dışa aktarımına dahildir). Kullanıcı onay penceresinde dahil edebilir.
+// Kişiyi/numuneyi tanımlayabilecek sütunlar. Ayarlar'da "Do not send sample name / ID columns"
+// açıksa AI'ya gönderilmez (JSON dışa aktarımına her zaman dahildir).
 export const IDENTIFIER_COLUMN_RE =
   /^(sample\d*|pedigree|owner|phenotype|subphentypes|comments|project|sid|aid|prid|phenomizer description)(\s\(\d+\))?$/i;
 

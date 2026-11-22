@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import FastAPI, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 
@@ -20,6 +20,7 @@ from app.checkpoint import checkpointer
 from app.client_ip import client_ip
 from app.config import settings
 from app.errors import error_code, retry_after
+from app.hpo import store as hpo_store
 from app.retention import cleanup_in_background
 from app.schemas import ChatRequest
 
@@ -73,6 +74,28 @@ def health():
 def auth_check(request: Request):
     # Eklenti, ayarlarda girilen anahtarı kaydetmeden önce burada doğrular.
     check_access_key(request)
+
+
+@app.get("/hpo/version")
+def hpo_version():
+    # Anahtar istemez. Eklenti "sunucuda daha yeni HPO paketi var mı?" diye buna bakar.
+    info = hpo_store.latest_info()
+    if info is None:
+        return JSONResponse({"detail": "NO_PACKAGE"}, status_code=404)
+    return info
+
+
+@app.get("/hpo/package")
+def hpo_package(request: Request):
+    # Anahtar istemez; paket herkese açık HPO verisinden üretilir. Büyük olduğu için IP başına sınırlı.
+    if not rate_limit.allow_hpo_download(client_ip(request)):
+        return JSONResponse({"detail": "RATE_LIMIT"}, status_code=429)
+    package = hpo_store.latest_package()
+    if package is None:
+        return JSONResponse({"detail": "NO_PACKAGE"}, status_code=404)
+    version, data = package
+    # Veri zaten gzip'li saklanıyor; tarayıcı "Content-Encoding: gzip" görünce kendisi açar.
+    return Response(content=data, media_type="application/json", headers={"Content-Encoding": "gzip"})
 
 
 @app.post("/chat")

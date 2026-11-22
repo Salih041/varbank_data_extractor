@@ -1,19 +1,34 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DEFAULT_SETTINGS, textSizeOf } from '../../shared/config.js';
+import { DEFAULT_SETTINGS, HPO_THRESHOLD_RANGES, textSizeOf } from '../../shared/config.js';
 import { clampAttachmentChars } from '../../shared/limits.js';
 
 const KEY = 'settings';
 
 // 2: tablo sınırının varsayılanı 40.000'den 12.000 karaktere indi (Groq ücretsiz planı).
-const SETTINGS_VERSION = 2;
+// 3: veri gönderimi varsayılan olarak açık, onay sorusu kapalı.
+const SETTINGS_VERSION = 3;
 const OLD_DEFAULT_ATTACHMENT_CHARS = 40_000;
+
+// Sayı değilse varsayılan, aralık dışındaysa en yakın sınır.
+function clampSetting(name, value) {
+  const range = HPO_THRESHOLD_RANGES[name];
+  const n = Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_SETTINGS[name];
+  return Math.min(range.max, Math.max(range.min, n));
+}
 
 export function normalize(raw) {
   const r = { ...DEFAULT_SETTINGS, ...(raw && typeof raw === 'object' ? raw : {}) };
   // Eski sürümden kalan eski varsayılan, yeni varsayılana çekilir. Kullanıcının elle seçtiği
   // başka bir değer korunur.
-  if (r.settingsVersion !== SETTINGS_VERSION && r.maxAttachmentChars === OLD_DEFAULT_ATTACHMENT_CHARS) {
+  const version = Number(r.settingsVersion) || 1;
+  if (version < 2 && r.maxAttachmentChars === OLD_DEFAULT_ATTACHMENT_CHARS) {
     r.maxAttachmentChars = DEFAULT_SETTINGS.maxAttachmentChars;
+  }
+  // 3'ten önceki sürümlerde gönderim kapalı ve onay açıktı; yeni varsayılanlara geçilir.
+  if (version < 3) {
+    r.allowAiData = DEFAULT_SETTINGS.allowAiData;
+    r.askEveryTime = DEFAULT_SETTINGS.askEveryTime;
   }
   // Yalnızca bilinen alanlar alınır; eski sürümlerden kalanlar (model, temperature, contextWindow) düşer.
   return {
@@ -21,9 +36,11 @@ export function normalize(raw) {
     maxAttachmentChars: clampAttachmentChars(r.maxAttachmentChars),
     allowAiData: !!r.allowAiData,
     askEveryTime: !!r.askEveryTime,
+    excludeIdColumns: !!r.excludeIdColumns,
     saveHistory: !!r.saveHistory,
-    keyStorage: r.keyStorage === 'session' ? 'session' : 'local',
     textSize: textSizeOf(r.textSize).id,
+    hpoMinQuality: clampSetting('hpoMinQuality', r.hpoMinQuality),
+    hpoMinIc: clampSetting('hpoMinIc', r.hpoMinIc),
   };
 }
 

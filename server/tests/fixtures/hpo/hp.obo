@@ -1,0 +1,71 @@
+format-version: 1.2
+data-version: hp/releases/2026-09-01
+default-namespace: human_phenotype
+
+[Term]
+id: HP:0000001
+name: All
+
+[Term]
+id: HP:0000118
+name: Phenotypic abnormality
+is_a: HP:0000001 ! All
+
+[Term]
+id: HP:0000005
+name: Mode of inheritance
+is_a: HP:0000001 ! All
+
+[Term]
+id: HP:0000006
+name: Autosomal dominant inheritance
+is_a: HP:0000005 ! Mode of inheritance
+
+[Term]
+id: HP:0000707
+name: Abnormality of the nervous system
+is_a: HP:0000118 ! Phenotypic abnormality
+
+[Term]
+id: HP:0001250
+name: Seizure
+synonym: "Epileptic seizure" EXACT []
+synonym: "Seizures" EXACT plural_form []
+synonym: "Old seizure name" RELATED obsolete_synonym []
+is_a: HP:0000707 ! Abnormality of the nervous system
+
+[Term]
+id: HP:0007359
+name: Focal-onset seizure
+alt_id: HP:0002000
+is_a: HP:0001250 ! Seizure
+
+[Term]
+id: HP:0002197
+name: Generalized-onset seizure
+is_a: HP:0001250 ! Seizure
+
+[Term]
+id: HP:0001626
+name: Abnormality of the cardiovascular system
+is_a: HP:0000118 ! Phenotypic abnormality
+
+[Term]
+id: HP:0000951
+name: Abnormality of the skin
+is_a: HP:0000118 ! Phenotypic abnormality
+
+[Term]
+id: HP:0009999
+name: obsolete Focal seizure old
+is_obsolete: true
+replaced_by: HP:0007359
+
+[Term]
+id: HP:0009998
+name: obsolete Something removed
+is_obsolete: true
+
+[Typedef]
+id: part_of
+name: part of

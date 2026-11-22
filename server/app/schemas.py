@@ -1,5 +1,6 @@
 # İstek modeli. Kurallara uymayan istek otomatik olarak 422 hatası alır.
-# Sınırlar eklentideki src/shared/limits.js ile aynı.
+# Sınırlar eklentideki src/shared/limits.js'ten geniş: eklenti tablo ekini artık 16.000 karakterle
+# sınırlıyor, ama eski sürümler daha büyük gönderebildiği için sunucu 120.000'e kadar kabul eder.
 
 from uuid import UUID
 

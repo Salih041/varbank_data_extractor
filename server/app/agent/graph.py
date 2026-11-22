@@ -9,7 +9,7 @@ from langchain_groq import ChatGroq
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from app.agent.prompts import SYSTEM_PROMPT
+from app.agent.prompts import DATA_OPEN, SYSTEM_PROMPT
 from app.agent.tools import ask_user, web_search
 from app.checkpoint import checkpointer
 from app.config import settings
@@ -70,8 +70,15 @@ def without_old_searches(messages):
     return kept
 
 
-def agent(state: MessagesState):
-    history = without_old_searches(state["messages"])
+def latest_table_message(messages):
+    # Tablo eki taşıyan en son kullanıcı mesajı (yoksa None).
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage) and DATA_OPEN in message.content:
+            return message
+    return None
+
+
+def trim_history(history):
     # Konuşma uzadıkça en eski mesajlar atılır; en yeniler sınıra sığdığı kadar kalır.
     trimmed = trim_messages(
         history,
@@ -84,6 +91,19 @@ def agent(state: MessagesState):
         # Son soru tek başına sınırdan büyük: yine de gönderilir (en fazla Groq "çok büyük" der).
         last_human = max(i for i, m in enumerate(history) if isinstance(m, HumanMessage))
         trimmed = history[last_human:]
+    return trimmed
+
+
+def agent(state: MessagesState):
+    history = without_old_searches(state["messages"])
+    trimmed = trim_history(history)
+
+    # Tablo eki büyük olduğu için kısaltmada ilk atılan mesaj o olur ve model takip sorularında
+    # tabloyu görmez. Bu yüzden son tablo mesajı, sınırın dışında kalsa da başa eklenir.
+    table = latest_table_message(history)
+    if table is not None and table not in trimmed:
+        trimmed = [table] + trimmed
+
     messages = [SystemMessage(SYSTEM_PROMPT)] + trimmed
 
     # Arama hakkı bittiyse model durmadan aramaya devam edemez, cevap yazmak zorunda kalır.

@@ -155,7 +155,6 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.89rem; color
 
 /* Sütun seçici: varsayılan açık, yüksekliği sınırlı (~4 satır) */
 .columns-box { padding-top: 0.45rem; padding-bottom: 0.6rem; }
-.legend-toggle { color: var(--fg) !important; font-weight: 600; padding: 0 0.15rem !important; }
 .columns-box .hint { margin: 0.15rem 0 0; }
 .column-list {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(8.3rem, 1fr)); gap: 0 0.75rem;
@@ -257,6 +256,45 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.89rem; color
 .dialog h2 { font-size: 1.18rem; margin: 0 0 0.75rem; color: var(--accent-text); }
 .facts { margin: 0.6rem 0; padding-left: 1.5rem; }
 .payload { max-height: 16rem; overflow: auto; font-size: 0.82rem; background: var(--bg); padding: 0.6rem; border-radius: var(--radius-sm); white-space: pre; }
+
+/* HPO sekmesi */
+.hpo-data { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+.hpo-data .hint { margin-bottom: 0; }
+.term-input { flex: 1; }
+.term-suggestions, .term-chips, .variant-list, .match-list { list-style: none; margin: 0.45rem 0; padding: 0; }
+.term-suggestions { border: 1px solid var(--border); border-radius: var(--radius-sm); max-height: 14rem; overflow-y: auto; }
+.term-suggestions li + li { border-top: 1px solid var(--border); }
+.term-suggestions button { width: 100%; text-align: left; padding: 0.4rem 0.6rem; }
+.term-chips { display: flex; flex-direction: column; gap: 0.3rem; }
+.term-chip {
+  display: flex; align-items: center; gap: 0.45rem; justify-content: space-between;
+  background: var(--accent-soft); border-radius: var(--radius-sm); padding: 0.2rem 0.3rem 0.2rem 0.7rem; overflow-wrap: anywhere;
+}
+.term-chip.skipped { background: var(--surface-raised); color: var(--muted); }
+.term-chip.bad { background: var(--danger-soft); color: var(--danger); }
+.term-chip .icon { background: none; border: 0; box-shadow: none; color: inherit; }
+.hpo-view > button.hpo-filter-button { width: 100%; margin-top: 0.3rem; padding: 0.7rem; }
+.hpo-summary { margin: 0.6rem 0; }
+.sort-mode { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: 0.89rem; }
+.sort-mode select { padding: 0.25rem 0.5rem; }
+.variant-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin: 0.3rem 0; background: var(--surface); }
+.variant-table th { text-align: left; color: var(--muted); font-weight: 600; font-size: 0.82rem; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border-strong); }
+.variant-table td { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); }
+.variant-row { cursor: pointer; }
+.variant-row:hover, .variant-row.open { background: var(--accent-soft); }
+.detail-row td { background: var(--bg); padding: 0.5rem 0.7rem 0.6rem; }
+.variant-detail { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.89rem; overflow-wrap: anywhere; }
+.class-tag { flex: 0 0 auto; font-size: 0.75rem; font-weight: 600; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--surface-raised); color: var(--muted); }
+.class-tag.class-lof { background: var(--danger-soft); color: var(--danger); }
+.class-tag.class-splice { background: var(--highlight-soft); color: var(--highlight-soft-fg); }
+.class-tag.class-missense { background: var(--accent-soft); color: var(--accent-text); }
+.score { font-weight: 600; color: var(--accent-text); }
+.match-list { margin: 0.25rem 0 0; font-size: 0.89rem; color: var(--muted); }
+.weak-tag { margin-left: 0.45rem; font-size: 0.75rem; padding: 0 0.45rem; border-radius: 999px; background: var(--highlight-soft); color: var(--highlight-soft-fg); }
+.send-choice { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; min-width: 0; }
+.send-choice select { min-width: 0; padding: 0.3rem 0.5rem; }
+.send-to-chat .hint { margin-bottom: 0; overflow-wrap: anywhere; }
+.hpo-result details.box summary { cursor: pointer; font-weight: 600; }
 
 /* --- Taşmaya dayanıklı tek satırlık öğeler ------------------------------------ */
 .short-only { display: none; }

@@ -3,7 +3,7 @@
 // Tek görevi: istek geldiğinde jqGrid tablolarını DOM'dan okuyup düz veri döndürmek.
 
 import { MSG, validateExtractRequest, isValidGridId } from '../shared/messages.js';
-import { listGrids, extractGrid, findGridBoxes, previewRows } from './jqgridParser.js';
+import { listGrids, extractGrid, findGridBoxes, previewRows, extractForHpo, readHpoTerms } from './jqgridParser.js';
 import { watchGrids } from './gridWatcher.js';
 
 const isLoginPage = () => !!document.querySelector('input[name="lg_password"]');
@@ -32,6 +32,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         break;
       case MSG.EXTRACT:
         sendResponse(validateExtractRequest(msg) ? extractGrid(document, msg) : { ok: false, error: 'BAD_REQUEST' });
+        break;
+      case MSG.EXTRACT_FOR_HPO: {
+        // Parametresi yok: varyant tablosu sütun başlıklarından bulunur.
+        const result = extractForHpo(document);
+        if (result.ok) result.data.generation = generationOf(document.getElementById(result.data.gridId));
+        sendResponse(result);
+        break;
+      }
+      case MSG.READ_HPO_TERMS:
+        sendResponse(readHpoTerms(document));
         break;
       default:
         break;

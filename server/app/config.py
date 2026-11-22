@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     # Konuşmaların (thread) saklandığı SQLite dosyası. Testlerde ":memory:" (yalnızca bellek).
     checkpoint_db: str = "checkpoints.db"
+    # DATABASE_URL yoksa HPO paketinin saklandığı SQLite dosyası (yerel deneme).
+    hpo_db: str = "hpo.db"
 
 
 settings = Settings()

@@ -208,11 +208,10 @@ function Message({ msg, isLast, streaming, waking, onCopy, onRetry, onAnswer }) 
   );
 }
 
-export default function ChatView({ settings, update, store, pendingData, setPendingData, active, onOpenSettings }) {
+export default function ChatView({ settings, store, pendingData, setPendingData, active, onOpenSettings }) {
   const { current, mutate } = store;
   const { start, stop, streaming, waking } = useChatStream();
   const [draft, setDraft] = useState('');
-  const [excludeIds, setExcludeIds] = useState(true);
   const [consent, setConsent] = useState(null);
   const [notice, setNotice] = useState(null);
   const [hasKey, setHasKey] = useState(null);
@@ -220,14 +219,13 @@ export default function ChatView({ settings, update, store, pendingData, setPend
   const inputRef = useRef(null);
   const stickToBottom = useRef(true);
 
-  const idCols = useMemo(() => (pendingData ? identifierColumns(pendingData.columns) : []), [pendingData]);
   const attachment = useMemo(() => {
     if (!pendingData) return null;
     return buildAttachment(pendingData, {
       maxChars: settings.maxAttachmentChars,
-      excludeColumns: excludeIds ? idCols : [],
+      excludeColumns: settings.excludeIdColumns ? identifierColumns(pendingData.columns) : [],
     });
-  }, [pendingData, settings.maxAttachmentChars, excludeIds, idCols]);
+  }, [pendingData, settings.maxAttachmentChars, settings.excludeIdColumns]);
 
   // Sekme her açıldığında erişim anahtarı var mı diye bakılır (Ayarlar'da değişmiş olabilir).
   useEffect(() => {
@@ -314,15 +312,18 @@ export default function ChatView({ settings, update, store, pendingData, setPend
       doSend(text, null);
       return;
     }
-    if (!settings.allowAiData || (settings.askEveryTime && !current.consentRemembered)) {
+    if (!settings.allowAiData) {
+      flash('Sending table data is turned off in Settings. Turn it on or remove the attachment.');
+      return;
+    }
+    if (settings.askEveryTime && !current.consentRemembered) {
       setConsent({ text });
       return;
     }
     doSend(text, attachment);
   }
 
-  async function confirmConsent(remember) {
-    if (!settings.allowAiData) await update({ allowAiData: true });
+  function confirmConsent(remember) {
     if (remember) mutate((c) => ({ ...c, consentRemembered: true }), false);
     const { text } = consent;
     setConsent(null);
@@ -363,7 +364,7 @@ export default function ChatView({ settings, update, store, pendingData, setPend
         {msgs.length === 0 ? (
           <div className="empty">
             <p>
-              Ask questions about your Varbank data. You can attach data from the Tables tab. The assistant can search
+              Ask questions about your Varbank data. You can attach data from the Tables or HPO tab. The assistant can search
               the web and may ask you a question when your request is unclear.
             </p>
             <div className="examples">
@@ -453,10 +454,6 @@ export default function ChatView({ settings, update, store, pendingData, setPend
       {consent && attachment && (
         <ConsentDialog
           attachment={attachment}
-          identifierCols={idCols}
-          excludeIds={excludeIds}
-          setExcludeIds={setExcludeIds}
-          needsEnable={!settings.allowAiData}
           onConfirm={confirmConsent}
           onCancel={() => setConsent(null)}
         />

@@ -1,24 +1,26 @@
 # Privacy Policy — Table Extractor
 
-_Last updated: 2026-11-01_
+_Last updated: 2026-11-21_
 
 Table Extractor is a Chrome extension that helps users of Varbank 2.0 (`https://varbank.ccg.uni-koeln.de/varbank2/`) extract table data and, optionally, discuss it with an AI assistant. This policy explains what data the extension and its AI server handle.
 
 ## Data the extension accesses
 
 - **Website content:** On Varbank 2.0 pages only, the extension reads the text of the data tables shown on the page, when you open the side panel and choose to list or extract tables. It does not run on any other website.
-- **Your input:** chat messages you type, your settings, and the AI access key you enter.
+- **Your input:** chat messages you type, the patient's HPO terms you enter in the HPO tab, your settings, and the AI access key you enter.
 
 Varbank data may include health and genetic information about patients or samples. Treat it according to your institution's rules.
 
 ## How data is used and where it goes
 
 - **Extraction and export** happen entirely in your browser. Downloaded or copied JSON goes only where you put it.
+- **HPO phenotype filter** runs entirely in your browser. The patient's HPO terms are kept only in the panel's memory while it is open; they are not saved and not sent to any server. The only exception is when you choose **Add to chat**: the HPO result table (genes, variants, scores and the matched phenotype names) is then sent like any other attached table.
+- **HPO data download:** the HPO tab downloads a public data package (Human Phenotype Ontology and HGNC gene names) from the Table Extractor server. This request contains no personal or patient data; like any web request it reveals your IP address. The server keeps the IP address in memory for at most one hour for rate limiting; the hosting provider's (Google Cloud) standard request logs may also record it.
 - **AI chat** (only if you have an access key and send a message):
-  - Your message — and, only if you attached it **and confirmed** in the confirmation dialog, the extracted table data — is sent to the **Table Extractor AI server** operated by the developer of this extension.
+  - Your message — and, only if you attached it, the extracted table data — is sent to the **Table Extractor AI server** operated by the developer of this extension.
   - The server forwards the conversation to **Groq, Inc.** (United States) to generate a reply. Groq's handling of this data is governed by Groq's own terms and privacy policy.
   - When the assistant decides to search the web, only its short search terms are sent to **Tavily** (web search API). Table rows and identifiers are not put into search terms.
-  - Sending table data is disabled by default; potentially identifying columns are excluded by default.
+  - In Settings you can turn off sending table data, require a confirmation before every send, or exclude sample name / ID columns.
 - **Never sent:** page URLs, cookies, Varbank login/session data, or any data from other websites.
 
 ## Data stored on the AI server
@@ -33,6 +35,7 @@ Varbank data may include health and genetic information about patients or sample
 Stored with `chrome.storage` in your browser profile only (not synced):
 - your AI access key (or, if you choose, kept only until the browser closes) and a random install ID,
 - settings and column preferences,
+- the downloaded HPO data package (public data, several MB; this is why the extension asks for the `unlimitedStorage` permission),
 - chat history including attached data (can be turned off and deleted at any time in Settings).
 
 Removing the extension deletes this data from your device.

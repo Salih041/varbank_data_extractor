@@ -1,6 +1,6 @@
 # Table Extractor
 
-A Chrome extension (Manifest V3) for [Varbank 2.0](https://varbank.ccg.uni-koeln.de/varbank2/) that extracts selected rows and columns from its tables as **JSON** and lets you discuss the data with an **AI assistant** that can search the web and ask you clarifying questions.
+A Chrome extension (Manifest V3) for [Varbank 2.0](https://varbank.ccg.uni-koeln.de/varbank2/) that extracts selected rows and columns from its tables as **JSON**, filters variants by the patient's phenotype (**HPO**) and lets you discuss the data with an **AI assistant** that can search the web and ask you clarifying questions.
 
 > Not affiliated with or endorsed by the Cologne Center for Genomics (CCG). "Varbank" is used only to describe the site this tool works with.
 
@@ -9,7 +9,12 @@ A Chrome extension (Manifest V3) for [Varbank 2.0](https://varbank.ccg.uni-koeln
 - **Table extraction** — lists every data table on the page (jqGrid), highlights the one currently on screen, and extracts:
   - rows: selected on the site, all visible rows, or picked manually in the panel
   - columns: any subset (hidden columns available), optionally with cell links
-- **Export** — download as a `.json` file or copy to the clipboard.
+- **Export** — download as a `.json` file or copy to the clipboard. A **Key variant columns** button selects the columns most useful for interpretation (Chr, Start, End, Ref, Alt, HGNC, ConseqClass, MutCDNA, MutProt, VarFreq, pLI, Ih_wt/het/hom and the sample genotype column).
+- **HPO phenotype filter** — enter the patient's HPO terms (paste codes, search by name, or take them from Varbank's HPO box) and the whole variant table is compared with the genes' known phenotypes, entirely in your browser:
+  - genes that match at least one term are kept and ranked by a phenotype score (or by variant class: LOF → SPLICE → MISSENSE),
+  - genes with no known phenotype yet are kept in a separate *No HPO record* list,
+  - the others are listed as *Eliminated*.
+  Matching uses information content and the most informative common ancestor in the HPO tree; thresholds are adjustable in **Settings → HPO filter**. Results can be downloaded as JSON or added to the AI chat.
 - **AI assistant (agentic)** — a [LangGraph](https://langchain-ai.github.io/langgraph/) agent that decides for each message whether to
   - answer directly from your data,
   - search the web (shown as *Searching: …*, with a source list), or
@@ -17,7 +22,7 @@ A Chrome extension (Manifest V3) for [Varbank 2.0](https://varbank.ccg.uni-koeln
 - **Invitation only** — the AI chat needs an access key from the project owner. Table extraction works without it.
 - **Side panel UI** — stays open next to the site; can also be opened in a wide window (⧉). Soft, low-glare light theme.
 - **Adjustable text size** — five sizes in **Settings → Appearance**, or the **A− / A+** buttons at the top of the panel.
-- **Privacy first** — table data is never sent without your explicit confirmation (see [Privacy](#privacy-and-security)).
+- **Privacy controls** — table data is sent only when you attach it; sending, a confirmation step and sample-ID columns can be controlled in Settings (see [Privacy](#privacy-and-security)).
 
 ## Architecture
 
@@ -26,7 +31,8 @@ Chrome extension (side panel)  ──HTTPS + SSE──►  Agent server (server/
                                                    FastAPI + LangGraph
                                                    ├─ LLM: Groq
                                                    ├─ web_search: Tavily
-                                                   └─ ask_user: interrupt / resume
+                                                   ├─ ask_user: interrupt / resume
+                                                   └─ /hpo/version, /hpo/package: HPO data package
 ```
 
 The extension never talks to Groq directly; the model and search API keys live only on the server.
@@ -60,8 +66,9 @@ $env:AGENT_URL="https://<your-server>"; npm run package
 1. Log in to Varbank and load a table (e.g. *Variants → Variation Data*). Optionally tick rows on the site.
 2. **Tables** tab — choose a table, a row mode and the columns, then **Extract data**.
 3. **Download JSON**, **Copy**, or **Add to chat**.
-4. **Settings → AI access key** — enter the key you were given (verified against the server, stored only in this browser).
-5. **Chat** tab — ask a question. If data is attached, a confirmation dialog shows exactly what will be sent before anything leaves your browser.
+4. **HPO** tab — download the HPO data once (about 1.7 MB), add the patient's terms and click **Filter variants**. Set the Variants table's page size to 10000 on Varbank first, so that all rows are on the page.
+5. **Settings → AI access key** — enter the key you were given (verified against the server, stored only in this browser).
+6. **Chat** tab — ask a question. Attached data is sent with it (turn on *Ask for confirmation before every data send* in Settings to review it first).
 
 Only the page currently shown in the site's table is extracted (Varbank pages its tables on the server). Increase the page size on the site to extract more rows.
 
@@ -70,16 +77,27 @@ Only the page currently shown in the site's table is extracted (Varbank pages it
 - Runs only on `https://varbank.ccg.uni-koeln.de/varbank2/*`; the icon is inactive elsewhere.
 - Table cells and web search results are treated as untrusted data: never rendered as HTML, and the agent is told not to follow instructions found in them.
 - AI responses are rendered as sanitized Markdown (no raw HTML, no images, `http(s)` links only).
-- Sending table data to the AI is **off by default** and requires confirmation; potentially identifying columns (sample, owner, phenotype, IDs, …) are excluded by default.
+- Table data goes to the AI only when you attach it. In **Settings** you can turn sending off, ask for confirmation before every send, or leave out sample name / ID columns.
 - Web search queries are short keywords written by the agent; table rows and identifiers are not put into them.
 - The server requires the access key, limits request rates and sizes, and never logs message contents or keys.
 - Each conversation on the server is tied to a random install ID; deleting a chat in the extension deletes it on the server too.
+
+- The patient's HPO terms stay in the panel's memory: they are not saved and not sent anywhere unless you add the HPO result to the chat.
 
 See [PRIVACY.md](PRIVACY.md) for the privacy policy.
 
 ## What is sent to the AI
 
-Each message sends only your new text (and, if confirmed, the attached table as compact tab-separated text) to the agent server. The server keeps the conversation history for the agent's memory, adds a fixed system prompt and sends as much recent history as fits the model's context to Groq. Attached data is wrapped in `<<<VARBANK_DATA` … `VARBANK_DATA>>>` markers. Page URLs, cookies and Varbank session data are never sent.
+Each message sends only your new text (and, if attached, the table as compact tab-separated text) to the agent server. The server keeps the conversation history for the agent's memory, adds a fixed system prompt and sends as much recent history as fits the model's context to Groq. Attached data is wrapped in `<<<VARBANK_DATA` … `VARBANK_DATA>>>` markers. Page URLs, cookies and Varbank session data are never sent.
+
+## Data sources
+
+This product uses the Human Phenotype Ontology (version shown in the HPO tab). Find out more at http://www.human-phenotype-ontology.org
+
+- **HPO** (`hp.obo`, `genes_to_phenotype.txt`) — © Human Phenotype Ontology Consortium, used under the [HPO license](https://hpo.jax.org/license). The package keeps HPO's terms, names, synonyms and `is_a` relations unchanged; it only leaves out obsolete terms and fields the filter does not use, and adds computed information content values. Citation: Gargano MA et al. *The Human Phenotype Ontology in 2024: phenotypes around the world.* Nucleic Acids Res. 2024;52(D1):D1333–D1346. doi:10.1093/nar/gkad1005
+- **HGNC** (`hgnc_complete_set.txt`) — gene symbols, previous symbols and Ensembl IDs, [CC0](https://www.genenames.org/about/license/). HGNC (RRID:SCR_002827).
+
+The package is built on the server with `uv run python -m app.hpo.publish` (see [server/README.md](server/README.md)).
 
 ## Development
 
@@ -95,8 +113,8 @@ Each message sends only your new text (and, if confirmed, the attached table as 
 public/            manifest.json and icons
 src/content/       content script: jqGrid DOM parser and change watcher
 src/background/    service worker: icon rules, access key / install ID, agent server client
-src/sidepanel/     React UI (Tables / Chat / Settings)
-src/shared/        limits, sanitizing, redaction, message contract
+src/sidepanel/     React UI (Tables / HPO / Chat / Settings)
+src/shared/        limits, sanitizing, redaction, message contract, HPO matching and ranking (shared/hpo/)
 tests/             extension unit tests with synthetic fixtures (no real data)
 server/            agent server (FastAPI + LangGraph) and its tests
 scripts/           secret scan, icon generator, store packaging

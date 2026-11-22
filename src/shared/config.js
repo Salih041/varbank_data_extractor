@@ -12,14 +12,23 @@ export const VARBANK_URL_PREFIX = `https://${VARBANK_HOST}${VARBANK_PATH_PREFIX}
 /* global __AGENT_BASE_URL__ */
 export const AGENT_BASE_URL = typeof __AGENT_BASE_URL__ === 'string' ? __AGENT_BASE_URL__ : 'http://localhost:8000';
 
-// Model ve temperature artık sunucuda seçiliyor; burada yalnızca panelin kendi ayarları var.
+// Panelin kendi ayarları (model ve temperature sunucuda seçilir).
 export const DEFAULT_SETTINGS = Object.freeze({
   maxAttachmentChars: LIMITS.DEFAULT_MAX_ATTACHMENT_CHARS,
-  allowAiData: false, // Tablo verisinin AI'ya gönderimi: varsayılan KAPALI
-  askEveryTime: true, // Her veri gönderiminde onay sor
+  allowAiData: true, // Tablo verisi AI'ya gönderilebilir (Ayarlar'dan kapatılabilir)
+  askEveryTime: false, // Her veri gönderiminde onay sorulsun mu
+  excludeIdColumns: false, // Numune adı/kimliği taşıyan sütunlar gönderilmesin mi
   saveHistory: true,
-  keyStorage: 'local', // erişim anahtarı: 'local' | 'session'
   textSize: 'md', // TEXT_SIZES anahtarlarından biri
+  // HPO filtresinin eşikleri (Şartname: ESIK_KALITE ve MIN_HASTA_IC)
+  hpoMinQuality: 0.3,
+  hpoMinIc: 0.5,
+});
+
+// Ayarlarda girilebilecek HPO eşik aralıkları
+export const HPO_THRESHOLD_RANGES = Object.freeze({
+  hpoMinQuality: { min: 0.05, max: 1, step: 0.05 },
+  hpoMinIc: { min: 0, max: 5, step: 0.1 },
 });
 
 // Panelin yazı boyutu ön ayarları (kök font-size, px). Tüm stiller rem cinsinden olduğu için

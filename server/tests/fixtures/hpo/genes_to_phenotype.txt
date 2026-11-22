@@ -1,0 +1,10 @@
+ncbi_gene_id	gene_symbol	hpo_id	hpo_name	frequency	disease_id
+1	A	HP:0007359	Focal-onset seizure	-	OMIM:1
+1	A	HP:0009999	obsolete Focal seizure old	-	OMIM:1
+2	B	HP:0001250	Seizure	-	OMIM:2
+3	C	HP:0002197	Generalized-onset seizure	-	OMIM:3
+4	D	HP:0000707	Abnormality of the nervous system	-	OMIM:4
+5	E	HP:0000951	Abnormality of the skin	-	OMIM:5
+6	G	HP:0001626	Abnormality of the cardiovascular system	-	OMIM:6
+6	G	HP:0000006	Autosomal dominant inheritance	-	OMIM:6
+4	D	HP:1234567	Unknown term	-	OMIM:4

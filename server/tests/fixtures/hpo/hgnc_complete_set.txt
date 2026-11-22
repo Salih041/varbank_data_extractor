@@ -1,0 +1,8 @@
+hgnc_id	symbol	name	alias_symbol	prev_symbol	entrez_id	ensembl_gene_id
+HGNC:1	A	gene a	ALIASA	OLDA	1	ENSG00000000001
+HGNC:2	B	gene b		"OLDB1|OLDB2"	2	ENSG00000000002
+HGNC:3	C	gene c			3	ENSG00000000003
+HGNC:4	D	gene d			4	ENSG00000000004
+HGNC:5	E	gene e			5	ENSG00000000005
+HGNC:7	H	gene h without hpo			7	ENSG00000000007
+HGNC:99	NOENTREZ	gene without ncbi id				

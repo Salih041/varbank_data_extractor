@@ -15,6 +15,7 @@
 
 import { LIMITS } from '../shared/limits.js';
 import { cleanText, safeHttpUrl } from '../shared/sanitize.js';
+import { SAMPLE_COLUMN_RE } from '../shared/varbankColumns.js';
 
 const SKIP_COLUMNS = new Set(['cb', 'rn', 'subgrid']);
 const COL_KEY_RE = /^[\w-]{1,64}$/;
@@ -138,6 +139,115 @@ export function previewRows(doc, gridId, maxCols = 6) {
       };
     });
   return { columns, rows };
+}
+
+// --- HPO filtresi için okuma ---------------------------------------------
+
+// HPO filtresinin kullandığı sütunlar: satırdaki alan adı -> Varbank'taki sütun başlığı.
+// Sütunlar sıra numarasıyla değil başlığıyla bulunur, çünkü kullanıcı sütunların yerini değiştirebilir.
+export const HPO_COLUMNS = {
+  chr: 'Chr',
+  start: 'Start',
+  ref: 'Ref',
+  alt: 'Alt',
+  ensGene: 'EnsGene',
+  symbol: 'HGNC',
+  conseqClass: 'ConseqClass',
+  consequence: 'Consequence',
+  mutCDNA: 'MutCDNA',
+  mutProt: 'MutProt',
+  varFreq: 'VarFreq',
+  omim: 'OMIM',
+  pli: 'pLI',
+  inhouse: 'Ih_wt/het/hom',
+};
+
+// "View 1 - 200 of 664" -> { shown: 200, total: 664 }.  "No records to view" -> { shown: 0, total: 0 }
+export function parsePaging(text) {
+  if (!text) return null;
+  const match = text.match(/([\d.,]+)\s*-\s*([\d.,]+)\s+of\s+([\d.,]+)/);
+  if (match) {
+    const toNumber = (s) => Number(s.replace(/[.,]/g, ''));
+    return { shown: toNumber(match[2]) - toNumber(match[1]) + 1, total: toNumber(match[3]) };
+  }
+  if (/no records/i.test(text)) return { shown: 0, total: 0 };
+  return null;
+}
+
+// Sayfadaki varyant tablosu: EnsGene ve HGNC sütunları olan ilk tablo.
+function findVariantGrid(doc) {
+  for (const gbox of findGridBoxes(doc)) {
+    const gridId = bodyTable(gbox).id;
+    if (!gridId) continue;
+    const labels = readColumns(gbox, gridId).map((c) => c.label);
+    if (labels.includes(HPO_COLUMNS.ensGene) && labels.includes(HPO_COLUMNS.symbol)) {
+      return { gbox, gridId };
+    }
+  }
+  return null;
+}
+
+export function extractForHpo(doc) {
+  const grid = findVariantGrid(doc);
+  if (!grid) return { ok: false, error: 'NO_VARIANT_GRID' };
+
+  // Alan adı -> hücrenin aria-describedby değeri ("list10_9")
+  const columns = readColumns(grid.gbox, grid.gridId);
+  const cellKeys = {};
+  const missingColumns = [];
+  for (const [field, label] of Object.entries(HPO_COLUMNS)) {
+    const column = columns.find((c) => c.label === label);
+    if (column) cellKeys[field] = `${grid.gridId}_${column.key}`;
+    else missingColumns.push(label);
+  }
+  // Numune genotip sütunları. Başlıkları numune kimliği içerdiği için yalnızca hücre değerleri alınır.
+  const sampleKeys = columns.filter((c) => SAMPLE_COLUMN_RE.test(c.label)).map((c) => `${grid.gridId}_${c.key}`);
+
+  const allRows = dataRows(bodyTable(grid.gbox));
+  const rows = [];
+  for (const tr of allRows.slice(0, LIMITS.MAX_HPO_ROWS)) {
+    const cells = cellMap(tr);
+    const row = {};
+    for (const field of Object.keys(HPO_COLUMNS)) {
+      const td = cellKeys[field] ? cells.get(cellKeys[field]) : null;
+      row[field] = td ? cleanText(td.textContent) : '';
+    }
+    row.samples = sampleKeys.map((key) => {
+      const td = cells.get(key);
+      return td ? cleanText(td.textContent, 200) : '';
+    });
+    rows.push(row);
+  }
+
+  const pagingText = cleanText(grid.gbox.querySelector('.ui-paging-info')?.textContent, 80);
+  return {
+    ok: true,
+    data: {
+      gridId: grid.gridId,
+      generation: null, // index.js doldurur
+      rows,
+      missingColumns,
+      sampleCount: sampleKeys.length,
+      rowsRead: rows.length,
+      paging: parsePaging(pagingText),
+      truncated: allRows.length > rows.length,
+    },
+  };
+}
+
+// Varbank'ın Phenomizer kutusundaki (textarea#HPOlist) HPO kodları.
+// textarea'nın value özelliği okunur, çünkü kullanıcının yazdığı metin textContent'te görünmez.
+export function readHpoTerms(doc) {
+  const box = doc.getElementById('HPOlist');
+  if (!box) return { ok: false, error: 'NO_HPO_BOX' };
+  const text = String(box.value || '');
+  const codes = [];
+  for (const match of text.matchAll(/HP:\d{7}/gi)) {
+    const code = match[0].toUpperCase();
+    if (!codes.includes(code)) codes.push(code);
+    if (codes.length >= LIMITS.MAX_HPO_TERMS) break;
+  }
+  return { ok: true, codes };
 }
 
 /**

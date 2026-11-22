@@ -116,14 +116,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Harness({ onOpenSettings = () => {} }) {
+function Harness({ onOpenSettings = () => {}, settings = normalize({}), pendingData = null }) {
   const store = useConversations(false);
   return (
     <ChatView
-      settings={normalize({ allowAiData: true })}
-      update={async () => {}}
+      settings={settings}
       store={store}
-      pendingData={null}
+      pendingData={pendingData}
       setPendingData={() => {}}
       active
       onOpenSettings={onOpenSettings}
@@ -221,5 +220,44 @@ describe('ChatView ve agent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('tablo verisinin gönderimi', () => {
+  const table = {
+    source: { grid: 'list10', caption: 'Variation Data', tab: 'Variants' },
+    columns: ['HGNC', 'A:PRID1:SID2:AID3:S1'],
+    rows: [{ HGNC: 'ATP1A3', 'A:PRID1:SID2:AID3:S1': 'GT=0/1' }],
+  };
+  const settingsV3 = (patch) => normalize({ settingsVersion: 3, ...normalize({}), ...patch });
+
+  it('varsayılan ayarlarla onay sormadan, numune sütunuyla birlikte gönderir', async () => {
+    render(<Harness pendingData={table} />);
+    const port = await sendMessage('Summarize');
+    expect(screen.queryByText('Send table data?')).toBeNull();
+    expect(port.posted[0].attachment).toContain('A:PRID1:SID2:AID3:S1');
+  });
+
+  it('"her gönderimde onay sor" açıksa önce onay penceresi gösterir', async () => {
+    render(<Harness pendingData={table} settings={settingsV3({ askEveryTime: true })} />);
+    await sendMessage('Summarize');
+    expect(screen.getByText('Send table data?')).toBeTruthy();
+    expect(ports).toHaveLength(0);
+    fireEvent.click(screen.getByText('Confirm and send'));
+    expect(ports.at(-1).posted[0].attachment).toContain('ATP1A3');
+  });
+
+  it('gönderim ayarlardan kapatıldıysa göndermez ve söyler', async () => {
+    render(<Harness pendingData={table} settings={settingsV3({ allowAiData: false })} />);
+    await sendMessage('Summarize');
+    expect(ports).toHaveLength(0);
+    expect(screen.getByText(/turned off in Settings/)).toBeTruthy();
+  });
+
+  it('ayar açıksa numune adı/kimliği sütunları gönderilmez', async () => {
+    render(<Harness pendingData={table} settings={settingsV3({ excludeIdColumns: true })} />);
+    const port = await sendMessage('Summarize');
+    expect(port.posted[0].attachment).not.toContain('PRID1');
+    expect(port.posted[0].attachment).toContain('ATP1A3');
   });
 });
