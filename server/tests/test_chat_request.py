@@ -31,6 +31,6 @@ def test_invalid_requests_are_rejected(client, body):
 
 
 def test_api_key_is_hidden_when_printed():
-    s = Settings(_env_file=None, groq_api_key="gsk_FAKEtest12345")
+    s = Settings(_env_file=None, groq_api_key="gsk_FAKEtest12345", tavily_api_key="tvly-x", access_key="test-access-key-123")
     assert "gsk_FAKEtest12345" not in repr(s)
     assert s.groq_api_key.get_secret_value() == "gsk_FAKEtest12345"

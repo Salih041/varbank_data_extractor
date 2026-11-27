@@ -6,7 +6,7 @@ from app import rate_limit
 from app.agent import graph as graph_module
 from app.agent.graph import graph
 from app.errors import error_code
-from tests.conftest import config_for, new_thread, read_events, use_fake_llm
+from tests.conftest import config_for, new_thread, read_events, use_fake_llm, use_model
 
 OTHER_INSTALL_ID = "9f8e7d6c-5b4a-4321-8fed-cba987654321"
 
@@ -85,6 +85,6 @@ class RateLimitedLLM:
 
 
 def test_groq_rate_limit_reaches_the_user_as_a_code(monkeypatch, client):
-    monkeypatch.setattr(graph_module, "llm_with_tools", RateLimitedLLM())
+    use_model(monkeypatch, RateLimitedLLM())
     events = read_events(client.post("/chat", json={"thread_id": new_thread(), "message": "hi"}))
     assert events == [("error", {"code": "RATE_LIMIT"})]

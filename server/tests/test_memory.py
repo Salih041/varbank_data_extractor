@@ -2,7 +2,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from app.agent import graph as graph_module
 from app.agent.graph import graph
-from tests.conftest import config_for, new_thread, use_fake_llm
+from tests.conftest import config_for, new_thread, use_fake_llm, use_model
 
 
 def saved_messages(thread_id):
@@ -46,7 +46,7 @@ class RecordingLLM:
 
 def test_old_messages_are_dropped_when_history_is_too_long(monkeypatch):
     recorder = RecordingLLM()
-    monkeypatch.setattr(graph_module, "llm_with_tools", recorder)
+    use_model(monkeypatch, recorder)
     huge_table = "x" * 200_000  # tek başına sınırın çok üstünde
 
     graph_module.agent({"messages": [

@@ -26,6 +26,11 @@ from app.schemas import ChatRequest
 
 app = FastAPI(title="Table Extractor Agent", version="0.1.0")
 logger = logging.getLogger("agent")
+# Bilgi satırları (ör. "answered by cloudflare") da loglara düşsün. HTTP kütüphanelerinin her istek
+# için yazdığı satırlar kapatılır: hem kalabalık yapar hem de adreste hesap kimliği görünür.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+for noisy in ("httpx", "httpx2", "httpcore"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
 
 # agent -> tools -> agent zincirinin her halkası bir adım. Arama sayısını graph.py sınırlar;
 # bu, beklenmedik bir döngüye karşı son güvenlik ağıdır.
@@ -129,6 +134,15 @@ def delete_thread(thread_id: UUID, request: Request, install_id: UUID = Header(a
     checkpointer.delete_thread(thread_key(install_id, thread_id))
 
 
+def is_thinking(chunk) -> bool:
+    # gpt-oss düşünmeyi additional_kwargs içinde, Claude "thinking" türünde bir içerik parçası olarak verir.
+    if chunk.additional_kwargs.get("reasoning_content"):
+        return True
+    return isinstance(chunk.content, list) and any(
+        isinstance(block, dict) and block.get("type") == "thinking" for block in chunk.content
+    )
+
+
 def events(graph_input, config):
     try:
         # İki tür akış birlikte dinlenir:
@@ -141,9 +155,11 @@ def events(graph_input, config):
                 chunk, metadata = data
                 if metadata["langgraph_node"] != "agent":
                     continue
-                if chunk.content:
-                    yield sse("token", {"text": chunk.content})
-                elif chunk.additional_kwargs.get("reasoning_content") and time.time() - last_status > STATUS_EVERY_SECONDS:
+                # Claude içeriği parça listesi olarak verir (düşünme + metin); .text yalnızca metni alır.
+                text = chunk.text
+                if text:
+                    yield sse("token", {"text": text})
+                elif is_thinking(chunk) and time.time() - last_status > STATUS_EVERY_SECONDS:
                     # Model cevap yazmadan önce "düşünüyor" (metin yok). Arada bir haber verilir ki
                     # kullanıcı ne olduğunu görsün ve bağlantı uzun süre sessiz kalmasın.
                     last_status = time.time()

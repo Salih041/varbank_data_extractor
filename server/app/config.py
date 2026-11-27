@@ -9,8 +9,21 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     # SecretStr: yazdırılınca anahtar yerine '**********' görünür.
-    groq_api_key: SecretStr
     tavily_api_key: SecretStr
+
+    # Sağlayıcılar bu sırayla denenir; anahtarı girilmemiş olan atlanır.
+    # Varsayılan bilerek Claude'u içermez: yerelde yanlışlıkla Claude kredisi harcanmasın.
+    # Yayında (Cloud Run) PROVIDER_ORDER=claude,cloudflare,groq verilir.
+    provider_order: str = "cloudflare,groq"
+
+    groq_api_key: SecretStr | None = None
+    anthropic_api_key: SecretStr | None = None
+    anthropic_model: str = "claude-haiku-5-5"
+    anthropic_effort: str = "medium"
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: SecretStr | None = None
+    cloudflare_model: str = "@cf/openai/gpt-oss-120b"
+
     # AI sohbetini kullanmak için eklentinin göndermesi gereken ortak anahtar.
     # 12 karakterden kısaysa sunucu açılmaz (deneme yanılmayla bulunmasın).
     access_key: SecretStr = Field(min_length=12)
@@ -19,6 +32,10 @@ class Settings(BaseSettings):
     # 8.000 token'a izin veriyor ve bir agent turu modeli birkaç kez çağırabiliyor; bu yüzden düşük.
     # Ücretli plana geçilirse .env'de MAX_HISTORY_TOKENS ile yükseltilebilir.
     max_history_tokens: int = 3000
+    # Bağlamı geniş sağlayıcılar daha uzun geçmiş alır. Cloudflare'de her token günlük ücretsiz
+    # kotadan düştüğü için orta seviyede tutuldu.
+    cloudflare_max_history_tokens: int = 16000
+    claude_max_history_tokens: int = 100000
     allowed_origin: str = ""
     # Cloud Run gibi bir ön sunucunun arkasında true olmalı (gerçek IP, X-Forwarded-For'dan okunur).
     trust_proxy_headers: bool = False

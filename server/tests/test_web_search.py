@@ -62,8 +62,8 @@ def test_after_max_searches_the_model_must_answer(monkeypatch, client):
     searches = [search_call(f"query {i}") for i in range(MAX_SEARCHES_PER_TURN)]
     use_fake_llm(monkeypatch, *searches, "Answer from what I found.")
     seen_models = []
-    original_agent_models = (graph_module.llm_with_tools, graph_module.llm_answer_only)
-    monkeypatch.setattr(graph_module, "llm_answer_only", Recorder(original_agent_models[1], seen_models))
+    provider = graph_module.providers[0]
+    monkeypatch.setattr(provider, "answer_only", Recorder(provider.answer_only, seen_models))
 
     events = read_events(client.post("/chat", json={"thread_id": new_thread(), "message": "Search a lot"}))
 

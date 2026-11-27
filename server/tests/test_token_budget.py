@@ -4,7 +4,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 
 from app.agent import graph as graph_module
 from app.errors import retry_after
-from tests.conftest import read_events, new_thread, use_fake_llm
+from tests.conftest import read_events, new_thread, use_fake_llm, use_model
 
 
 def search_turn(question, query, call_id, answer):
@@ -43,7 +43,7 @@ class RecordingLLM:
 
 def test_a_question_larger_than_the_budget_is_still_sent(monkeypatch):
     recorder = RecordingLLM()
-    monkeypatch.setattr(graph_module, "llm_with_tools", recorder)
+    use_model(monkeypatch, recorder)
     graph_module.agent({"messages": [HumanMessage("x" * 100_000)]})
     assert isinstance(recorder.seen[0], SystemMessage)
     assert recorder.seen[1].content == "x" * 100_000
@@ -67,7 +67,7 @@ class RateLimitedLLM:
 
 
 def test_rate_limit_event_carries_retry_time(monkeypatch, client):
-    monkeypatch.setattr(graph_module, "llm_with_tools", RateLimitedLLM())
+    use_model(monkeypatch, RateLimitedLLM())
     events = read_events(client.post("/chat", json={"thread_id": new_thread(), "message": "hi"}))
     assert events == [("error", {"code": "RATE_LIMIT", "retry_after": 12})]
 
@@ -75,7 +75,7 @@ def test_rate_limit_event_carries_retry_time(monkeypatch, client):
 def test_table_message_is_kept_in_follow_up_questions(monkeypatch):
     # Tablo eki geçmiş sınırından büyük; takip sorusunda model tabloyu yine görmeli.
     recorder = RecordingLLM()
-    monkeypatch.setattr(graph_module, "llm_with_tools", recorder)
+    use_model(monkeypatch, recorder)
     table = HumanMessage("<<<VARBANK_DATA\n" + "ATP1A3\tMISSENSE\n" * 2000 + "VARBANK_DATA>>>\n\nWhich gene?")
     messages = [table, AIMessage("ATP1A3."), HumanMessage("And its class?")]
     graph_module.agent({"messages": messages})
@@ -86,7 +86,7 @@ def test_table_message_is_kept_in_follow_up_questions(monkeypatch):
 
 def test_without_table_old_messages_are_still_trimmed(monkeypatch):
     recorder = RecordingLLM()
-    monkeypatch.setattr(graph_module, "llm_with_tools", recorder)
+    use_model(monkeypatch, recorder)
     messages = [HumanMessage("x" * 50_000), AIMessage("ok"), HumanMessage("short question")]
     graph_module.agent({"messages": messages})
     assert [m.content for m in recorder.seen[1:]] == ["short question"]

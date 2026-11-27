@@ -3,7 +3,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from app.agent import graph as graph_module
 from app.agent.graph import graph
 from app.agent.prompts import DATA_CLOSE, DATA_OPEN, user_content
-from tests.conftest import new_thread, read_events, use_fake_llm
+from tests.conftest import new_thread, read_events, use_fake_llm, use_model
 
 
 def test_graph_adds_reply_to_messages(monkeypatch):
@@ -57,7 +57,7 @@ class BrokenLLM:
 
 
 def test_chat_sends_error_event_without_details(monkeypatch, client):
-    monkeypatch.setattr(graph_module, "llm_with_tools", BrokenLLM())
+    use_model(monkeypatch, BrokenLLM())
     res = client.post("/chat", json={"thread_id": new_thread(), "message": "hi"})
     assert read_events(res) == [("error", {"code": "SERVER"})]
     assert "secret detail" not in res.text

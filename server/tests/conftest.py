@@ -7,6 +7,8 @@ import re
 # .env olmayan ortamda da app yüklenebilsin
 os.environ.setdefault("GROQ_API_KEY", "gsk_FAKEtest12345")
 os.environ.setdefault("TAVILY_API_KEY", "tvly-FAKEtest12345")
+# Testler .env'deki sağlayıcı sırasından etkilenmesin.
+os.environ["PROVIDER_ORDER"] = "groq"
 # Testler gerçek konuşma veritabanına yazmaz; her şey bellekte kalır.
 os.environ["CHECKPOINT_DB"] = ":memory:"
 # Testler sabit bir erişim anahtarı kullanır (gerçek .env anahtarı değil).
@@ -50,8 +52,14 @@ def use_fake_llm(monkeypatch, *replies):
     # replies: metin (normal cevap) veya AIMessage (ör. araç çağrısı içeren cevap)
     messages = [r if isinstance(r, AIMessage) else AIMessage(r) for r in replies]
     fake = FakeLLM(messages=iter(messages))
-    monkeypatch.setattr(graph_module, "llm_with_tools", fake)
-    monkeypatch.setattr(graph_module, "llm_answer_only", fake)
+    use_model(monkeypatch, fake)
+
+
+def use_model(monkeypatch, model, answer_only=None, history_tokens=3000):
+    # Gerçek sağlayıcıların yerine tek bir sahte sağlayıcı koyar.
+    provider = graph_module.Provider("test", model, answer_only or model, history_tokens)
+    monkeypatch.setattr(graph_module, "providers", [provider])
+    monkeypatch.setattr(graph_module, "skip_until", {})
 
 
 def search_call(query):
