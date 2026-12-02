@@ -11,6 +11,7 @@ os.environ.setdefault("TAVILY_API_KEY", "tvly-FAKEtest12345")
 os.environ["PROVIDER_ORDER"] = "groq"
 # Testler gerçek konuşma veritabanına yazmaz; her şey bellekte kalır.
 os.environ["CHECKPOINT_DB"] = ":memory:"
+os.environ["USAGE_DB"] = ":memory:"
 # Testler sabit bir erişim anahtarı kullanır (gerçek .env anahtarı değil).
 os.environ["ACCESS_KEY"] = "test-access-key-123"
 

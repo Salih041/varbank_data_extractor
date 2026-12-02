@@ -107,6 +107,10 @@ function groupSummary(group, data) {
     genotype: genotypeText(first.samples),
     mutProt: [...new Set(group.rows.map((r) => r.mutProt).filter(Boolean))].join(', '),
     omim: first.omim,
+    orphanet: first.orphanet || '',
+    medPred: first.medPred || '',
+    cadd: first.cadd || '',
+    varInfo: first.varInfo || '',
     varFreq: first.varFreq || '',
     pli: first.pli || '',
     score: group.gene && group.gene.score !== null ? Math.round(group.gene.score * 100) / 100 : null,
@@ -153,20 +157,30 @@ function chatRow(group, data, status) {
     Score: s.score === null ? '' : String(s.score),
     HPO_match: s.matches.join('; '),
     OMIM: s.omim,
+    Orphanet: s.orphanet,
+    MedPred: s.medPred,
+    CADD: s.cadd,
+    VarInfo: s.varInfo,
   };
 }
 
 // Sohbete gönderilecek tablo. choice: 'matched' ya da 'withNoRecord' (eşleşenler + HPO kaydı olmayanlar).
 // Eşleşenler önce gelir: sınıra sığmayan satırlar sondan kesildiği için önce kayıt yok satırları düşer.
 // Biçim, Tables sekmesinin çıktısıyla aynı ({source, columns, rows}).
+// Hastanın terimleri de gider: filtrede kullanılanlar ve "çok genel" diye ayrılanlar.
+// Fenotip olmayan ve tanınmayan kodlar gönderilmez.
 export function toChatData(state, sections, data, choice = 'matched') {
   const rows = sections.matched.map((group) => chatRow(group, data, 'matched'));
   if (choice === 'withNoRecord') {
     for (const group of sections.noRecord) rows.push(chatRow(group, data, 'no HPO record'));
   }
+  const terms = state.result.terms;
+  const label = (t) => `${t.id} ${termName(t.id, data)}`;
   return {
+    patientTerms: { used: terms.used.map(label), tooGeneral: terms.tooGeneral.map(label) },
     source: { site: 'varbank2', grid: 'hpo-filter', caption: `HPO filter: ${CHAT_CHOICES[choice]}`, tab: 'Variants', page: state.pagingText },
-    columns: ['Gene', 'Status', 'Variant', 'Class', 'Genotype', 'MutProt', 'VarFreq', 'pLI', 'Score', 'HPO_match', 'OMIM'],
+    columns: ['Gene', 'Status', 'Variant', 'Class', 'Genotype', 'MutProt', 'VarFreq', 'pLI', 'Score', 'HPO_match', 'OMIM',
+      'Orphanet', 'MedPred', 'CADD', 'VarInfo'],
     rows,
   };
 }

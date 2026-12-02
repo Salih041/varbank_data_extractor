@@ -130,8 +130,8 @@ function PrivacySettings({ settings, update, onClearHistory }) {
       </label>
       {settings.maxAttachmentChars > LIMITS.DEFAULT_MAX_ATTACHMENT_CHARS && (
         <p className="hint warn">
-          The AI service currently allows about {LIMITS.DEFAULT_MAX_ATTACHMENT_CHARS.toLocaleString('en-US')} characters
-          of table data per message. Larger data may be rejected as too large.
+          Larger tables use more of the AI quota. If the main AI service is unavailable, the backup service
+          may receive only the first part of the table.
         </p>
       )}
       <label className="check">

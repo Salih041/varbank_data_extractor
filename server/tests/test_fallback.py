@@ -154,3 +154,30 @@ def test_empty_answer_falls_back_to_the_next_provider(monkeypatch):
     reply = run_agent()
     assert reply.content == "from groq"
     assert first.calls == 1
+
+
+def test_done_event_names_the_provider_that_answered(monkeypatch, client):
+    use_providers(monkeypatch, FailingLLM(status_error(anthropic.RateLimitError, 429)), AnsweringLLM("ok"))
+    events = read_events(client.post("/chat", json={"thread_id": new_thread(), "message": "hi"}))
+    assert events[-1] == ("done", {"provider": "cloudflare"})
+
+
+def big_table_message(rows):
+    from app.agent.prompts import user_content
+
+    table = "Source: Varbank\nColumns: 2, Total rows: %d\nGene\tClass\n" % rows + "\n".join(f"G{i}\tLOF" for i in range(rows))
+    return HumanMessage(user_content("Kaç LOF var?", table))
+
+
+def test_groq_gets_a_shortened_table_with_a_note():
+    groq_provider = graph_module.Provider("groq", None, None, 100_000, max_table_chars=500)
+    sent = graph_module.messages_for(groq_provider, [big_table_message(1000)])[1].content
+    assert len(sent) < 1000
+    assert "only the first" in sent and "of 1003 lines" in sent
+    assert sent.endswith("Kaç LOF var?")  # soru korunur
+
+
+def test_other_providers_get_the_whole_table():
+    cloudflare = graph_module.Provider("cloudflare", None, None, 100_000)
+    message = big_table_message(1000)
+    assert graph_module.messages_for(cloudflare, [message])[1].content == message.content

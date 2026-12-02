@@ -162,6 +162,14 @@ export const HPO_COLUMNS = {
   inhouse: 'Ih_wt/het/hom',
 };
 
+// Sohbette yorum için ek sütunlar. Bazı veri setlerinde olmayabilir; eksikse uyarı gösterilmez.
+export const HPO_OPTIONAL_COLUMNS = {
+  orphanet: 'Orphanet',
+  medPred: 'MedPred dbNSFP',
+  cadd: 'CADD Phred',
+  varInfo: 'VarInfo',
+};
+
 // "View 1 - 200 of 664" -> { shown: 200, total: 664 }.  "No records to view" -> { shown: 0, total: 0 }
 export function parsePaging(text) {
   if (!text) return null;
@@ -195,10 +203,10 @@ export function extractForHpo(doc) {
   const columns = readColumns(grid.gbox, grid.gridId);
   const cellKeys = {};
   const missingColumns = [];
-  for (const [field, label] of Object.entries(HPO_COLUMNS)) {
+  for (const [field, label] of Object.entries({ ...HPO_COLUMNS, ...HPO_OPTIONAL_COLUMNS })) {
     const column = columns.find((c) => c.label === label);
     if (column) cellKeys[field] = `${grid.gridId}_${column.key}`;
-    else missingColumns.push(label);
+    else if (field in HPO_COLUMNS) missingColumns.push(label);
   }
   // Numune genotip sütunları. Başlıkları numune kimliği içerdiği için yalnızca hücre değerleri alınır.
   const sampleKeys = columns.filter((c) => SAMPLE_COLUMN_RE.test(c.label)).map((c) => `${grid.gridId}_${c.key}`);
@@ -208,7 +216,7 @@ export function extractForHpo(doc) {
   for (const tr of allRows.slice(0, LIMITS.MAX_HPO_ROWS)) {
     const cells = cellMap(tr);
     const row = {};
-    for (const field of Object.keys(HPO_COLUMNS)) {
+    for (const field of [...Object.keys(HPO_COLUMNS), ...Object.keys(HPO_OPTIONAL_COLUMNS)]) {
       const td = cellKeys[field] ? cells.get(cellKeys[field]) : null;
       row[field] = td ? cleanText(td.textContent) : '';
     }

@@ -29,13 +29,13 @@ A Chrome extension (Manifest V3) for [Varbank 2.0](https://varbank.ccg.uni-koeln
 ```
 Chrome extension (side panel)  ──HTTPS + SSE──►  Agent server (server/, Python)
                                                    FastAPI + LangGraph
-                                                   ├─ LLM: Groq
+                                                   ├─ LLM: Claude Haiku → Cloudflare Workers AI → Groq (fallback)
                                                    ├─ web_search: Tavily
                                                    ├─ ask_user: interrupt / resume
                                                    └─ /hpo/version, /hpo/package: HPO data package
 ```
 
-The extension never talks to Groq directly; the model and search API keys live only on the server.
+The extension never talks to the AI providers directly; the model and search API keys live only on the server. The server tries the providers in `PROVIDER_ORDER` and moves to the next one on quota, credit, key or connection errors; the panel shows which provider answered.
 See [server/README.md](server/README.md) for running the server.
 
 ## Installation (from source)
@@ -88,7 +88,7 @@ See [PRIVACY.md](PRIVACY.md) for the privacy policy.
 
 ## What is sent to the AI
 
-Each message sends only your new text (and, if attached, the table as compact tab-separated text) to the agent server. The server keeps the conversation history for the agent's memory, adds a fixed system prompt and sends as much recent history as fits the model's context to Groq. Attached data is wrapped in `<<<VARBANK_DATA` … `VARBANK_DATA>>>` markers. Page URLs, cookies and Varbank session data are never sent.
+Each message sends only your new text (and, if attached, the table as compact tab-separated text) to the agent server. The server keeps the conversation history for the agent's memory, adds a fixed system prompt and sends as much recent history as fits the model's context to the AI provider (Claude first; Cloudflare or Groq as backups — Groq receives a shortened table because of its smaller limit). Attached data is wrapped in `<<<VARBANK_DATA` … `VARBANK_DATA>>>` markers. Page URLs, cookies and Varbank session data are never sent.
 
 ## Data sources
 

@@ -29,6 +29,7 @@ export default function ConsentDialog({ attachment, onConfirm, onCancel }) {
             {a.includedRows < a.rowCount ? ` / ${a.rowCount} (truncated due to the size limit)` : ''}
           </li>
           <li>Columns: {a.columns.length}</li>
+          {a.patientTermCount > 0 && <li>Patient HPO terms: {a.patientTermCount}</li>}
           <li>
             Size: {a.charCount.toLocaleString('en-US')} characters (~{formatTokens(a.tokens)} token)
           </li>

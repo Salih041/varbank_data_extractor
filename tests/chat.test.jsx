@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { buildAttachment, identifierColumns } from '../src/sidepanel/chat/attachment.js';
 import SafeMarkdown, { linkifyCitations } from '../src/sidepanel/chat/SafeMarkdown.jsx';
-import ChatView from '../src/sidepanel/chat/ChatView.jsx';
+import ChatView, { isExpired } from '../src/sidepanel/chat/ChatView.jsx';
 import { MSG } from '../src/shared/messages.js';
 import { normalize } from '../src/sidepanel/state/settings.js';
 import { useConversations } from '../src/sidepanel/state/conversations.js';
@@ -38,6 +38,19 @@ describe('buildAttachment', () => {
     const a = buildAttachment(data, { maxChars: header + 20 });
     expect(a.includedRows).toBe(1);
     expect(a.text).toMatch(/only the first 1 of 3 rows/);
+  });
+
+  it('HPO sonucunda hastanın terimleri başlıkta, kimlik sütunu ayarından bağımsız', () => {
+    const patientTerms = { used: ['HP:0002301 Hemiplegia', 'HP:0001250 Seizure'], tooGeneral: ['HP:0000118 Phenotypic abnormality'] };
+    const a = buildAttachment({ ...data, patientTerms }, { maxChars: 10_000, excludeColumns: ['Sample'] });
+    const lines = a.text.split('\n');
+    expect(lines[1]).toBe('Patient phenotype (HPO terms used for filtering): HP:0002301 Hemiplegia; HP:0001250 Seizure');
+    expect(lines[2]).toBe('Patient terms too general to filter by (not used): HP:0000118 Phenotypic abnormality');
+    expect(a.patientTermCount).toBe(3);
+
+    const plain = buildAttachment(data, { maxChars: 10_000 });
+    expect(plain.text).not.toContain('Patient');
+    expect(plain.patientTermCount).toBe(0);
   });
 });
 
@@ -137,6 +150,33 @@ async function sendMessage(text) {
   return ports.at(-1);
 }
 
+describe('süresi dolan sohbet', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('son mesajı 7 günden eski sohbet süresi dolmuş sayılır', () => {
+    const now = Date.now();
+    expect(isExpired([], now)).toBe(false);
+    expect(isExpired([{ createdAt: now - 6 * DAY }], now)).toBe(false);
+    expect(isExpired([{ createdAt: now - 9 * DAY }, { createdAt: now - 8 * DAY }], now)).toBe(true);
+    expect(isExpired([{ createdAt: now - 9 * DAY }, { createdAt: now - DAY }], now)).toBe(false);
+  });
+
+  it('süresi dolan sohbette mesaj kutusu yerine uyarı ve yeni sohbet düğmesi çıkar', async () => {
+    render(<Harness />);
+    const port = await sendMessage('What does PEX10 do?');
+    port.emit({ type: 'token', text: 'Peroxisome biogenesis.' });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 8 * DAY);
+    port.emit({ type: 'done' });
+
+    expect(screen.getByText(/older than 7 days/)).toBeTruthy();
+    expect(screen.queryByLabelText('Message')).toBeNull();
+    fireEvent.click(screen.getByText('Start a new chat'));
+    expect(await screen.findByLabelText('Message')).toBeTruthy();
+    vi.useRealTimers();
+  });
+});
+
 describe('ChatView ve agent', () => {
   it('yalnızca yeni mesajı konuşma kimliğiyle gönderir', async () => {
     render(<Harness />);
@@ -153,12 +193,35 @@ describe('ChatView ve agent', () => {
     port.emit({ type: 'tool_result', sources: [{ title: 'ClinVar - NCBI', url: 'https://www.ncbi.nlm.nih.gov/clinvar/' }] });
     port.emit({ type: 'token', text: 'It is ' });
     port.emit({ type: 'token', text: '**Benign**.' });
-    port.emit({ type: 'done' });
+    port.emit({ type: 'summary' });
+    port.emit({ type: 'done', provider: 'cloudflare' });
 
+    expect(screen.getByText(/Older messages in this chat were summarized/)).toBeTruthy();
+
+    expect(screen.getByText('Answered by Cloudflare (gpt-oss)')).toBeTruthy();
     expect(screen.getByText('BRCA2 p.Asn372His ClinVar')).toBeTruthy();
     expect(screen.getByText('Benign').tagName).toBe('STRONG');
     expect(screen.getByText('Sources (1)')).toBeTruthy();
     expect(screen.getByText('ClinVar - NCBI').getAttribute('href')).toBe('https://www.ncbi.nlm.nih.gov/clinvar/');
+  });
+
+  it('Varbank rehberi kaynakları bağlantısız, ayrı ayrı gösterilir', async () => {
+    render(<Harness />);
+    const port = await sendMessage('What does CI=HMPT mean?');
+    port.emit({ type: 'tool_start', query: 'Varbank guide: caller letters in CI field' });
+    port.emit({
+      type: 'tool_result',
+      sources: [
+        { title: 'Varbank guide: Sample genotype fields: CI, CO and caller letters', url: null },
+        { title: 'Varbank guide: Filters: quality control for SNVs and short INDELs', url: null },
+      ],
+    });
+    port.emit({ type: 'token', text: 'H is HaplotypeCaller.' });
+    port.emit({ type: 'done', provider: 'claude' });
+
+    expect(screen.getByText('Varbank guide: caller letters in CI field')).toBeTruthy();
+    expect(screen.getByText('Sources (2)')).toBeTruthy();
+    expect(screen.getByText('Varbank guide: Sample genotype fields: CI, CO and caller letters').tagName).toBe('LI');
   });
 
   it('soru kartı: seçeneğe basınca o metin aynı konuşmaya cevap olarak gider', async () => {

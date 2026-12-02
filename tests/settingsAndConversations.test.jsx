@@ -46,13 +46,14 @@ describe('ayarlar', () => {
     expect(s.textSize).toBe('lg');
   });
 
-  it('tablo sınırı varsayılanı 12.000; eski varsayılan 40.000 yeniye çekilir', () => {
-    expect(normalize({}).maxAttachmentChars).toBe(12_000);
-    expect(normalize({ maxAttachmentChars: 40_000 }).maxAttachmentChars).toBe(12_000);
-    // Kullanıcının elle seçtiği değer korunur; Groq sınırı yüzünden en fazla 16.000.
-    expect(normalize({ maxAttachmentChars: 14_000 }).maxAttachmentChars).toBe(14_000);
-    expect(normalize({ maxAttachmentChars: 20_000 }).maxAttachmentChars).toBe(16_000);
-    expect(normalize({ settingsVersion: 2, maxAttachmentChars: 40_000 }).maxAttachmentChars).toBe(16_000);
+  it('tablo sınırı varsayılanı 60.000; eski varsayılanlar (40.000, 12.000) yeniye çekilir', () => {
+    expect(normalize({}).maxAttachmentChars).toBe(60_000);
+    expect(normalize({ maxAttachmentChars: 40_000 }).maxAttachmentChars).toBe(60_000);
+    expect(normalize({ settingsVersion: 3, maxAttachmentChars: 12_000 }).maxAttachmentChars).toBe(60_000);
+    // Kullanıcının elle seçtiği değer korunur; en fazla 120.000.
+    expect(normalize({ settingsVersion: 3, maxAttachmentChars: 14_000 }).maxAttachmentChars).toBe(14_000);
+    expect(normalize({ settingsVersion: 4, maxAttachmentChars: 12_000 }).maxAttachmentChars).toBe(12_000);
+    expect(normalize({ maxAttachmentChars: 500_000 }).maxAttachmentChars).toBe(120_000);
   });
 });
 

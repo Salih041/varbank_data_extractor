@@ -44,6 +44,10 @@ describe('parseEvent', () => {
   it('bilinen olayları çevirir', () => {
     expect(parseEvent('event: token\ndata: {"text": "PEX"}')).toEqual({ type: 'token', text: 'PEX' });
     expect(parseEvent('event: done\ndata: {}')).toEqual({ type: 'done' });
+    expect(parseEvent('event: done\ndata: {"provider": "claude"}')).toEqual({ type: 'done', provider: 'claude' });
+    // Bilinmeyen bir değer panele geçmez.
+    expect(parseEvent('event: done\ndata: {"provider": "<img>"}')).toEqual({ type: 'done' });
+    expect(parseEvent('event: summary\ndata: {}')).toEqual({ type: 'summary' });
     expect(parseEvent('event: tool_start\ndata: {"tool": "web_search", "query": "BRCA2"}')).toEqual({
       type: 'tool_start',
       query: 'BRCA2',
@@ -68,11 +72,16 @@ describe('parseEvent', () => {
         sources: [
           { title: 'NCBI', url: 'https://www.ncbi.nlm.nih.gov/gene/5192' },
           { title: 'Kötü', url: 'javascript:alert(1)' },
+          { title: 'Varbank guide: Filter: InhouseDB frequency' },
+          {},
         ],
       });
     expect(parseEvent(block)).toEqual({
       type: 'tool_result',
-      sources: [{ title: 'NCBI', url: 'https://www.ncbi.nlm.nih.gov/gene/5192' }],
+      sources: [
+        { title: 'NCBI', url: 'https://www.ncbi.nlm.nih.gov/gene/5192' },
+        { title: 'Varbank guide: Filter: InhouseDB frequency', url: null },
+      ],
     });
   });
 

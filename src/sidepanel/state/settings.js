@@ -6,8 +6,10 @@ const KEY = 'settings';
 
 // 2: tablo sınırının varsayılanı 40.000'den 12.000 karaktere indi (Groq ücretsiz planı).
 // 3: veri gönderimi varsayılan olarak açık, onay sorusu kapalı.
-const SETTINGS_VERSION = 3;
+// 4: tablo sınırının varsayılanı 12.000'den 60.000 karaktere çıktı (sunucu artık Claude kullanıyor).
+const SETTINGS_VERSION = 4;
 const OLD_DEFAULT_ATTACHMENT_CHARS = 40_000;
+const GROQ_DEFAULT_ATTACHMENT_CHARS = 12_000;
 
 // Sayı değilse varsayılan, aralık dışındaysa en yakın sınır.
 function clampSetting(name, value) {
@@ -23,6 +25,9 @@ export function normalize(raw) {
   // başka bir değer korunur.
   const version = Number(r.settingsVersion) || 1;
   if (version < 2 && r.maxAttachmentChars === OLD_DEFAULT_ATTACHMENT_CHARS) {
+    r.maxAttachmentChars = DEFAULT_SETTINGS.maxAttachmentChars;
+  }
+  if (version < 4 && r.maxAttachmentChars === GROQ_DEFAULT_ATTACHMENT_CHARS) {
     r.maxAttachmentChars = DEFAULT_SETTINGS.maxAttachmentChars;
   }
   // 3'ten önceki sürümlerde gönderim kapalı ve onay açıktı; yeni varsayılanlara geçilir.

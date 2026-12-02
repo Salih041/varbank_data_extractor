@@ -60,10 +60,20 @@ describe('dışa aktarma', () => {
 
   it('sohbet: yalnızca eşleşen varyantlar, HPO_match sütunuyla', () => {
     const chat = toChatData(state, sections, data);
-    expect(chat.columns).toEqual(['Gene', 'Status', 'Variant', 'Class', 'Genotype', 'MutProt', 'VarFreq', 'pLI', 'Score', 'HPO_match', 'OMIM']);
+    expect(chat.columns).toEqual(['Gene', 'Status', 'Variant', 'Class', 'Genotype', 'MutProt', 'VarFreq', 'pLI', 'Score', 'HPO_match', 'OMIM',
+      'Orphanet', 'MedPred', 'CADD', 'VarInfo']);
     expect(chat.rows.map((r) => r.Gene)).toEqual(['ATP1A3', 'SCN1A']);
     expect(chat.rows[1].HPO_match).toBe('Seizure ↔ Seizure (1.00)');
     expect(chat.rows[1].Status).toBe('matched');
+    expect(chat.patientTerms).toEqual({ used: ['HP:0002301 Hemiplegia', 'HP:0001250 Seizure'], tooGeneral: [] });
+  });
+
+  it('sohbet: çok genel terimler ayrı, fenotip olmayan ve tanınmayan kodlar yok', () => {
+    const codes = ['HP:0002301', 'HP:0000118', 'HP:0000006', 'HP:1234567'];
+    const r = runFilter(VARBANK_ROWS, codes, data);
+    const chat = toChatData({ ...state, result: r }, buildSections(r), data);
+    expect(chat.patientTerms.used).toEqual(['HP:0002301 Hemiplegia']);
+    expect(chat.patientTerms.tooGeneral).toEqual(['HP:0000118 Phenotypic abnormality']);
   });
 
   it('sohbet: eşleşenler önce, ardından HPO kaydı olmayanlar', () => {

@@ -38,7 +38,7 @@ def test_chat_streams_tokens_then_done(monkeypatch, client):
     tokens = [data["text"] for name, data in events if name == "token"]
     assert len(tokens) > 1  # tek parça değil, parça parça geldi
     assert "".join(tokens) == "PEX10 looks relevant."
-    assert events[-1] == ("done", {})
+    assert events[-1] == ("done", {"provider": "test"})
 
 
 def test_thinking_status_is_sent_before_the_answer(monkeypatch, client):
@@ -48,7 +48,7 @@ def test_thinking_status_is_sent_before_the_answer(monkeypatch, client):
 
     assert events[0] == ("status", {"state": "thinking"})
     assert "".join(data["text"] for name, data in events if name == "token") == "PEX10 is relevant."
-    assert events[-1] == ("done", {})
+    assert events[-1] == ("done", {"provider": "test"})
 
 
 class BrokenLLM:

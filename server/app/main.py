@@ -4,6 +4,7 @@
 import json
 import logging
 import time
+from contextlib import asynccontextmanager
 from uuid import UUID
 
 from fastapi import FastAPI, Header, Request
@@ -12,7 +13,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 
-from app import rate_limit
+from app import knowledge, rate_limit
 from app.agent.graph import graph
 from app.agent.prompts import user_content
 from app.auth import check_access_key
@@ -24,7 +25,14 @@ from app.hpo import store as hpo_store
 from app.retention import cleanup_in_background
 from app.schemas import ChatRequest
 
-app = FastAPI(title="Table Extractor Agent", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Sunucu açılırken Varbank rehberi arka planda hazırlanır; istekler beklemez.
+    knowledge.prepare_in_background()
+    yield
+
+
+app = FastAPI(title="Table Extractor Agent", version="0.1.0", lifespan=lifespan)
 logger = logging.getLogger("agent")
 # Bilgi satırları (ör. "answered by cloudflare") da loglara düşsün. HTTP kütüphanelerinin her istek
 # için yazdığı satırlar kapatılır: hem kalabalık yapar hem de adreste hesap kimliği görünür.
@@ -134,6 +142,16 @@ def delete_thread(thread_id: UUID, request: Request, install_id: UUID = Header(a
     checkpointer.delete_thread(thread_key(install_id, thread_id))
 
 
+def clinvar_label(args: dict) -> str:
+    # Panelde gösterilen adım: "ClinVar: ATP1A3 p.Val333Asp"
+    parts = [args.get("gene", ""), args.get("protein_change", "")]
+    if args.get("clinvar_id"):
+        parts.append(f"ID {args['clinvar_id']}")
+    if not any(parts) and args.get("chromosome"):
+        parts.append(f"chr{args['chromosome']}:{args.get('position', '')}")
+    return "ClinVar: " + " ".join(p for p in parts if p)
+
+
 def is_thinking(chunk) -> bool:
     # gpt-oss düşünmeyi additional_kwargs içinde, Claude "thinking" türünde bir içerik parçası olarak verir.
     if chunk.additional_kwargs.get("reasoning_content"):
@@ -150,6 +168,7 @@ def events(graph_input, config):
         #   "updates":  bir düğüm işini bitirince eklediği mesajlar (ve grafik durduysa sorusu)
         stream = graph.stream(graph_input, config, stream_mode=["messages", "updates"])
         last_status = 0.0
+        provider = None  # cevabı veren sağlayıcı; eklentide cevabın altında gösterilir
         for mode, data in stream:
             if mode == "messages":
                 chunk, metadata = data
@@ -165,23 +184,35 @@ def events(graph_input, config):
                     last_status = time.time()
                     yield sse("status", {"state": "thinking"})
 
+            elif "summarize" in data:
+                # Eski mesajlar özetlendiyse kullanıcıya haber verilir (özetin kendisi gönderilmez).
+                if (data["summarize"] or {}).get("summary"):
+                    yield sse("summary", {})
+
             elif "agent" in data:
+                reply = data["agent"]["messages"][-1]
+                provider = reply.response_metadata.get("provider", provider)
                 # Model arama yapmaya karar verdiyse, arama başlamadan kullanıcıya göster.
-                for call in data["agent"]["messages"][-1].tool_calls:
+                for call in reply.tool_calls:
                     if call["name"] == "web_search":
                         yield sse("tool_start", {"tool": "web_search", "query": call["args"].get("query", "")})
+                    elif call["name"] == "clinvar_lookup":
+                        yield sse("tool_start", {"tool": "clinvar_lookup", "query": clinvar_label(call["args"])})
+                    elif call["name"] == "varbank_docs_search":
+                        query = call["args"].get("query", "")
+                        yield sse("tool_start", {"tool": "varbank_docs_search", "query": f"Varbank guide: {query}"})
 
             elif "tools" in data:
                 for tool_message in data["tools"]["messages"]:
-                    if tool_message.name == "web_search":
-                        yield sse("tool_result", {"tool": "web_search", "sources": tool_message.artifact or []})
+                    if tool_message.name in ("web_search", "clinvar_lookup", "varbank_docs_search"):
+                        yield sse("tool_result", {"tool": tool_message.name, "sources": tool_message.artifact or []})
 
             elif "__interrupt__" in data:
                 # Grafik ask_user içinde durdu: soruyu (ve seçenekleri) kullanıcıya gönder.
                 for item in data["__interrupt__"]:
                     yield sse("question", item.value)
 
-        yield sse("done", {})
+        yield sse("done", {"provider": provider} if provider else {})
     except Exception as error:
         # Logda yalnızca hatanın türü yazılır, mesajı yazılmaz (anahtar/veri içerebilir).
         code = error_code(error)

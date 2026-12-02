@@ -1,7 +1,10 @@
 // Varbank varyant tablosunun sütunlarıyla ilgili ortak tanımlar (content script ve panel kullanır).
 
 // Varyant yorumlamak için önemli sütunlar (Tables sekmesindeki "Key variant columns" düğmesi).
-export const KEY_VARIANT_COLUMNS = ['Chr', 'Start', 'End', 'Ref', 'Alt', 'HGNC', 'ConseqClass', 'MutCDNA', 'MutProt', 'VarFreq', 'pLI', 'Ih_wt/het/hom'];
+export const KEY_VARIANT_COLUMNS = [
+  'Chr', 'Start', 'End', 'Ref', 'Alt', 'HGNC', 'ConseqClass', 'MutCDNA', 'MutProt', 'VarFreq', 'pLI', 'Ih_wt/het/hom', 'Ih_freq',
+  'OMIM', 'Orphanet', 'MedPred dbNSFP', 'CADD Phred', 'VarInfo',
+];
 
 // Numune genotip sütunu: başlığı "A:PRID207:SID3261:AID100144:AHC-1P" gibi
 // (grup harfi, proje, numune kimlikleri, numune adı). Hücrede "GT=1/1;ARF=0.96;QD=27.7;DP=25;" yazar.

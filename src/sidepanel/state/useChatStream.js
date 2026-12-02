@@ -29,7 +29,7 @@ export function useChatStream() {
   /**
    * @param {{threadId:string, message:string, attachment?:string,
    *          onUpdate:(reply)=>void, onDone:(reply)=>void, onError:(code, retryAfter, reply)=>void}} p
-   * reply = {content, steps:[{query}], sources:[{title,url}], question:{question,options}|null}
+   * reply = {content, steps:[{query}], sources:[{title,url}], question:{question,options}|null, provider?}
    */
   const start = useCallback(({ threadId, message, attachment, onUpdate, onDone, onError }) => {
     if (portRef.current) return false;
@@ -67,14 +67,19 @@ export function useChatStream() {
       clearTimeout(wakingTimer);
       setWaking(false);
       if (m.type === 'status') reply.thinking = true;
+      else if (m.type === 'summary') reply.summarized = true;
       else if (m.type === 'token') reply.content += m.text;
       else if (m.type === 'tool_start') reply.steps.push({ query: m.query });
       else if (m.type === 'tool_result') {
         for (const s of m.sources) {
-          if (reply.sources.length < MAX_SOURCES && !reply.sources.some((x) => x.url === s.url)) reply.sources.push(s);
+          const key = (x) => x.url || x.title; // bağlantısız kaynaklar (Varbank rehberi) başlığıyla ayırt edilir
+          if (reply.sources.length < MAX_SOURCES && !reply.sources.some((x) => key(x) === key(s))) reply.sources.push(s);
         }
       } else if (m.type === 'question') reply.question = { question: m.question, options: m.options };
-      else if (m.type === 'done') return finish(onDone);
+      else if (m.type === 'done') {
+        if (m.provider) reply.provider = m.provider;
+        return finish(onDone);
+      }
       else if (m.type === 'error') return finish((r) => onError(m.error, m.retryAfter, r));
       if (!raf) raf = requestAnimationFrame(flush);
     });

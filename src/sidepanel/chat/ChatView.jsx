@@ -130,10 +130,14 @@ function Sources({ sources }) {
       <summary>Sources ({sources.length})</summary>
       <ol>
         {sources.map((s) => (
-          <li key={s.url}>
-            <a href={safeUrl(s.url) || undefined} target="_blank" rel="noopener noreferrer nofollow">
-              {s.title || s.url}
-            </a>
+          <li key={s.url || s.title}>
+            {s.url ? (
+              <a href={safeUrl(s.url) || undefined} target="_blank" rel="noopener noreferrer nofollow">
+                {s.title || s.url}
+              </a>
+            ) : (
+              s.title
+            )}
           </li>
         ))}
       </ol>
@@ -160,6 +164,18 @@ function QuestionCard({ question, onAnswer, disabled }) {
   );
 }
 
+// Cevabın altında gösterilen sağlayıcı adı.
+const PROVIDER_NAMES = { claude: 'Claude', cloudflare: 'Cloudflare (gpt-oss)', groq: 'Groq (gpt-oss)' };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Sunucu eski sohbetleri sildiği için bu sohbete devam edilirse model önceki mesajları hatırlamaz.
+export function isExpired(messages, now = Date.now()) {
+  if (!messages.length) return false;
+  const lastActivity = Math.max(...messages.map((m) => m.createdAt || 0));
+  return now - lastActivity > LIMITS.SERVER_HISTORY_DAYS * DAY_MS;
+}
+
 function Message({ msg, isLast, streaming, waking, onCopy, onRetry, onAnswer }) {
   const isUser = msg.role === 'user';
   const steps = msg.steps || [];
@@ -172,6 +188,9 @@ function Message({ msg, isLast, streaming, waking, onCopy, onRetry, onAnswer }) 
           📎 {attachmentSummary(a)}
         </div>
       ))}
+      {msg.summarized && (
+        <p className="hint">Older messages in this chat were summarized to keep it short. The latest table is kept in full.</p>
+      )}
       {steps.length > 0 && <AgentSteps steps={steps} />}
       {isUser ? (
         <div className="msg-text plain">{msg.content}</div>
@@ -202,6 +221,7 @@ function Message({ msg, isLast, streaming, waking, onCopy, onRetry, onAnswer }) 
           <button type="button" className="link" onClick={() => onCopy(msg.content)}>
             Copy
           </button>
+          {PROVIDER_NAMES[msg.provider] && <span className="hint provider">Answered by {PROVIDER_NAMES[msg.provider]}</span>}
         </div>
       )}
     </article>
@@ -301,6 +321,7 @@ export default function ChatView({ settings, store, pendingData, setPendingData,
   const last = msgs.at(-1);
   // Agent bir soru sorup bekliyorsa sonraki mesaj o sorunun cevabıdır (ek gönderilmez, bekletilir).
   const awaitingAnswer = last?.role === 'assistant' && last.question && last.status === 'done';
+  const expired = !streaming && isExpired(msgs);
 
   function send(text = draft.trim()) {
     if (!text || streaming || !current) return;
@@ -380,7 +401,7 @@ export default function ChatView({ settings, store, pendingData, setPendingData,
             <Message
               key={m.id}
               msg={m}
-              isLast={i === msgs.length - 1}
+              isLast={i === msgs.length - 1 && !expired}
               streaming={streaming}
               waking={waking}
               onCopy={(t) => navigator.clipboard.writeText(t).then(() => flash('Copied.'), () => flash('Could not copy.'))}
@@ -402,54 +423,66 @@ export default function ChatView({ settings, store, pendingData, setPendingData,
         </p>
       )}
 
-      <div className="composer">
-        {attachment && (
-          <div className={`chip ${attachment.includedRows < attachment.rowCount ? 'warn' : ''}`}>
-            <span title={attachment.columns.join(', ')}>
-              📎 {attachmentSummary(attachment)} · ~{formatTokens(attachment.tokens)} token
-            </span>
-            <button type="button" className="icon" aria-label="Remove attachment" onClick={() => setPendingData(null)}>
-              ✕
-            </button>
-          </div>
-        )}
-        {attachment && attachment.includedRows < attachment.rowCount && (
-          <p className="hint warn">
-            Due to the data limit ({settings.maxAttachmentChars.toLocaleString('en-US')} characters) only the first {attachment.includedRows}{' '}
-            rows will be sent. Select fewer columns or raise the limit in Settings.
+      {expired ? (
+        <div className="notice warn" role="status">
+          <p>
+            This chat is older than {LIMITS.SERVER_HISTORY_DAYS} days. The server has deleted its history (including
+            attached data), so the assistant would not remember it.
           </p>
-        )}
-        {attachment && awaitingAnswer && (
-          <p className="hint">The data will be attached to your next question, not to this answer.</p>
-        )}
-        <textarea
-          ref={inputRef}
-          rows={1}
-          value={draft}
-          placeholder={awaitingAnswer ? 'Type your answer…' : attachment ? 'Ask about the attached data…' : 'Type a message…'}
-          title="Enter to send · Shift+Enter for a new line · Esc to stop"
-          onChange={(e) => {
-            setDraft(e.target.value);
-            const el = e.target;
-            el.style.height = 'auto';
-            el.style.height = Math.min(el.scrollHeight, 160) + 'px';
-          }}
-          onKeyDown={onKeyDown}
-          maxLength={LIMITS.MAX_USER_MESSAGE_CHARS}
-          aria-label="Message"
-        />
-        <div className="composer-meta">
-          {streaming ? (
-            <button type="button" onClick={stop}>
-              ■ Stop
-            </button>
-          ) : (
-            <button type="button" className="primary" disabled={!draft.trim() || hasKey === false} onClick={() => send()}>
-              Send
-            </button>
-          )}
+          <button type="button" className="primary" onClick={store.startNew}>
+            Start a new chat
+          </button>
         </div>
-      </div>
+      ) : (
+        <div className="composer">
+          {attachment && (
+            <div className={`chip ${attachment.includedRows < attachment.rowCount ? 'warn' : ''}`}>
+              <span title={attachment.columns.join(', ')}>
+                📎 {attachmentSummary(attachment)} · ~{formatTokens(attachment.tokens)} token
+              </span>
+              <button type="button" className="icon" aria-label="Remove attachment" onClick={() => setPendingData(null)}>
+                ✕
+              </button>
+            </div>
+          )}
+          {attachment && attachment.includedRows < attachment.rowCount && (
+            <p className="hint warn">
+              Due to the data limit ({settings.maxAttachmentChars.toLocaleString('en-US')} characters) only the first {attachment.includedRows}{' '}
+              rows will be sent. Select fewer columns or raise the limit in Settings.
+            </p>
+          )}
+          {attachment && awaitingAnswer && (
+            <p className="hint">The data will be attached to your next question, not to this answer.</p>
+          )}
+          <textarea
+            ref={inputRef}
+            rows={1}
+            value={draft}
+            placeholder={awaitingAnswer ? 'Type your answer…' : attachment ? 'Ask about the attached data…' : 'Type a message…'}
+            title="Enter to send · Shift+Enter for a new line · Esc to stop"
+            onChange={(e) => {
+              setDraft(e.target.value);
+              const el = e.target;
+              el.style.height = 'auto';
+              el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+            }}
+            onKeyDown={onKeyDown}
+            maxLength={LIMITS.MAX_USER_MESSAGE_CHARS}
+            aria-label="Message"
+          />
+          <div className="composer-meta">
+            {streaming ? (
+              <button type="button" onClick={stop}>
+                ■ Stop
+              </button>
+            ) : (
+              <button type="button" className="primary" disabled={!draft.trim() || hasKey === false} onClick={() => send()}>
+                Send
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {consent && attachment && (
         <ConsentDialog

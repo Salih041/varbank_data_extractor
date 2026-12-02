@@ -6,7 +6,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     # hide_input_in_errors: ayar hatalıysa hata mesajı anahtarların değerini göstermesin.
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+    # env_ignore_empty: "DATABASE_URL=" gibi boş bırakılan değer, hiç yazılmamış gibi varsayılanı alır.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True, env_ignore_empty=True)
 
     # SecretStr: yazdırılınca anahtar yerine '**********' görünür.
     tavily_api_key: SecretStr
@@ -17,6 +18,8 @@ class Settings(BaseSettings):
     provider_order: str = "cloudflare,groq"
 
     groq_api_key: SecretStr | None = None
+    # İsteğe bağlı: NCBI anahtarıyla ClinVar sorguları saniyede 3 yerine 10 isteğe çıkar.
+    ncbi_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
     anthropic_model: str = "claude-haiku-5-5"
     anthropic_effort: str = "medium"
@@ -36,6 +39,8 @@ class Settings(BaseSettings):
     # kotadan düştüğü için orta seviyede tutuldu.
     cloudflare_max_history_tokens: int = 16000
     claude_max_history_tokens: int = 100000
+    # Sohbetin geçmişi (son tablo hariç) bu kadar token'ı geçince eski mesajlar özetlenir.
+    summary_trigger_tokens: int = 12000
     allowed_origin: str = ""
     # Cloud Run gibi bir ön sunucunun arkasında true olmalı (gerçek IP, X-Forwarded-For'dan okunur).
     trust_proxy_headers: bool = False
@@ -45,6 +50,15 @@ class Settings(BaseSettings):
     checkpoint_db: str = "checkpoints.db"
     # DATABASE_URL yoksa HPO paketinin saklandığı SQLite dosyası (yerel deneme).
     hpo_db: str = "hpo.db"
+    # DATABASE_URL yoksa model kullanım kaydının tutulduğu SQLite dosyası.
+    usage_db: str = "usage.db"
+    # Varbank bilgi kaynağının (varbank_docs_search) metinlerini vektöre çeviren yerel model.
+    # Değiştirilirse vektörler bir sonraki açılışta kendiliğinden yeniden oluşturulur.
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    # Modelin indirildiği klasör. Boşsa fastembed'in varsayılanı; Docker imajında model önceden /app/models'e indirilir.
+    embedding_cache_dir: str = ""
+    # Claude için aylık bütçe ($). Tahmini harcama bunun %80'ini geçince logda uyarı yazılır.
+    claude_monthly_budget_usd: float = 40.0
 
 
 settings = Settings()

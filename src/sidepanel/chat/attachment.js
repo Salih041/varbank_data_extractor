@@ -25,11 +25,13 @@ export function buildAttachment(data, { maxChars, excludeColumns = [] }) {
   const drop = new Set(excludeColumns);
   const columns = data.columns.filter((c) => !drop.has(c));
   const src = data.source || {};
-  const header = [
-    `Source: Varbank 2.0 / ${src.tab || '-'} / ${src.caption || src.grid}${src.page ? ` (${src.page})` : ''}`,
-    `Columns: ${columns.length}, Total rows: ${data.rows.length}`,
-    columns.map(cell).join('\t'),
-  ].join('\n');
+  const lines = [`Source: Varbank 2.0 / ${src.tab || '-'} / ${src.caption || src.grid}${src.page ? ` (${src.page})` : ''}`];
+  // HPO sonucunda hastanın terimleri. Kimlik sütunu ayarından etkilenmez: terimler kişiyi tanımlamaz.
+  const terms = data.patientTerms;
+  if (terms && terms.used.length) lines.push(`Patient phenotype (HPO terms used for filtering): ${terms.used.join('; ')}`);
+  if (terms && terms.tooGeneral.length) lines.push(`Patient terms too general to filter by (not used): ${terms.tooGeneral.join('; ')}`);
+  lines.push(`Columns: ${columns.length}, Total rows: ${data.rows.length}`, columns.map(cell).join('\t'));
+  const header = lines.join('\n');
 
   let text = header;
   let included = 0;
@@ -51,6 +53,7 @@ export function buildAttachment(data, { maxChars, excludeColumns = [] }) {
     page: src.page || null,
     columns,
     excludedColumns: [...drop].filter((c) => data.columns.includes(c)),
+    patientTermCount: terms ? terms.used.length + terms.tooGeneral.length : 0,
     rowCount: data.rows.length,
     includedRows: included,
     text,

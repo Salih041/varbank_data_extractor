@@ -14,6 +14,7 @@ const COLUMNS = [
   ['20', 'ConseqClass'],
   ['23', 'MutProt'],
   ['27', 'OMIM'],
+  ['28', 'Orphanet'],
   ['44', 'A:PRID207:SID3261:AID100144:AHC-1P'],
 ];
 
@@ -36,9 +37,9 @@ function gridHtml(rows, paging) {
 }
 
 const ROWS = [
-  ['ATP1A3', '19', '41984946', 'A', 'T', 'ENSG00000105409', 'MISSENSE', 'p.Val333Asp', '[MIM:614820]Alternating hemiplegia', 'GT=1/1;ARF=0.96;QD=27.7;DP=25;'],
-  ['ATP1A3', '19', '41984946', 'A', 'T', 'ENSG00000105409', 'MISSENSE', 'p.Val322Asp', '[MIM:614820]Alternating hemiplegia', 'GT=1/1;ARF=0.96;QD=27.7;DP=25;'],
-  ['', '21', '33909192', 'T', 'C', 'ENSG00000249209', 'MISSENSE,SPLICE', '<b>p.Lys73Arg</b>', '', ''],
+  ['ATP1A3', '19', '41984946', 'A', 'T', 'ENSG00000105409', 'MISSENSE', 'p.Val333Asp', '[MIM:614820]Alternating hemiplegia', 'AHC', 'GT=1/1;ARF=0.96;QD=27.7;DP=25;'],
+  ['ATP1A3', '19', '41984946', 'A', 'T', 'ENSG00000105409', 'MISSENSE', 'p.Val322Asp', '[MIM:614820]Alternating hemiplegia', 'AHC', 'GT=1/1;ARF=0.96;QD=27.7;DP=25;'],
+  ['', '21', '33909192', 'T', 'C', 'ENSG00000249209', 'MISSENSE,SPLICE', '<b>p.Lys73Arg</b>', '', 'AHC', ''],
 ];
 
 beforeEach(() => {
@@ -86,6 +87,13 @@ describe('extractForHpo', () => {
     expect(result.data.sampleCount).toBe(1);
     expect(result.data.rows[0].samples).toEqual(['GT=1/1;ARF=0.96;QD=27.7;DP=25;']);
     expect(JSON.stringify(result)).not.toContain('SID3261');
+  });
+
+  it('isteğe bağlı sütunları okur, olmayanları eksik diye bildirmez', () => {
+    const result = extractForHpo(document);
+    expect(result.data.rows[0].orphanet).toBe('AHC');
+    expect(result.data.rows[0].cadd).toBe('');
+    expect(result.data.missingColumns).not.toContain('CADD Phred');
   });
 
   it('tabloda olmayan sütunları bildirir, satırda boş bırakır', () => {

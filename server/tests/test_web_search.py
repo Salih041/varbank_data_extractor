@@ -69,7 +69,7 @@ def test_after_max_searches_the_model_must_answer(monkeypatch, client):
 
     assert sum(1 for name, _ in events if name == "tool_start") == MAX_SEARCHES_PER_TURN
     assert "".join(data["text"] for name, data in events if name == "token") == "Answer from what I found."
-    assert events[-1] == ("done", {})
+    assert events[-1] == ("done", {"provider": "test"})
     assert seen_models == ["answer_only"]  # son cevap araçsız modelle üretildi
 
 
@@ -81,3 +81,15 @@ class Recorder:
     def invoke(self, messages):
         self.seen.append("answer_only")
         return self.model.invoke(messages)
+
+
+def test_clinvar_limit_forces_an_answer():
+    from langchain_core.messages import HumanMessage, ToolMessage
+
+    from app.agent.graph import MAX_CLINVAR_PER_TURN, tool_limit_reached
+
+    messages = [HumanMessage("Check these variants")] + [
+        ToolMessage("result", tool_call_id=f"c{i}", name="clinvar_lookup") for i in range(MAX_CLINVAR_PER_TURN)
+    ]
+    assert tool_limit_reached(messages)
+    assert not tool_limit_reached(messages[:-1])

@@ -62,6 +62,8 @@ export async function deleteThread({ accessKey, installId, threadId }) {
 // Sunucudan gelen olaylar da doğrulanır: yalnızca bilinen türler ve beklenen alanlar panele geçer.
 const MAX_SOURCES = 10;
 const MAX_OPTIONS = 4;
+// Cevabı verebilecek sağlayıcılar (sunucu "done" olayında bildirir).
+const PROVIDERS = ['claude', 'cloudflare', 'groq'];
 
 function cleanEvent(type, data) {
   switch (type) {
@@ -70,9 +72,12 @@ function cleanEvent(type, data) {
     case 'tool_start':
       return { type, query: cleanText(data.query, 200) };
     case 'tool_result': {
+      // Varbank rehberi bölümlerinin bağlantısı yok; başlıkları düz metin olarak gösterilir.
+      // Bağlantısı olup güvensiz olanlar (ör. javascript:) tamamen atılır.
       const sources = (Array.isArray(data.sources) ? data.sources : [])
-        .map((s) => ({ title: cleanText(s?.title, 200), url: safeHttpUrl(s?.url) }))
-        .filter((s) => s.url)
+        .map((s) => ({ title: cleanText(s?.title, 200), url: s?.url ? safeHttpUrl(s.url) : null, hadUrl: Boolean(s?.url) }))
+        .filter((s) => (s.hadUrl ? s.url : s.title))
+        .map(({ title, url }) => ({ title, url }))
         .slice(0, MAX_SOURCES);
       return { type, sources };
     }
@@ -86,8 +91,10 @@ function cleanEvent(type, data) {
     }
     case 'status':
       return data.state === 'thinking' ? { type, state: 'thinking' } : null;
-    case 'done':
+    case 'summary':
       return { type };
+    case 'done':
+      return PROVIDERS.includes(data.provider) ? { type, provider: data.provider } : { type };
     case 'error': {
       const seconds = Number(data.retry_after);
       return {

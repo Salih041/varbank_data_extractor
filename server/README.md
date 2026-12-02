@@ -31,6 +31,15 @@ Copy `.env.example` to `.env` and fill in the keys first (`ACCESS_KEY` must be a
 | `GET /hpo/version` | no | Latest HPO package: `{version, createdAt, sizeBytes}`, 404 if none |
 | `GET /hpo/package` | no | The package as gzip-compressed JSON; 10 downloads per IP per hour |
 
+## Varbank guide (RAG)
+
+`knowledge/varbank_guide.md` is a guide to Varbank 2.0 based on Varbank's own help texts; every `## ` section is one chunk and names its source. At startup the chunks are embedded with a local fastembed model and stored in Postgres with pgvector (`knowledge_chunks`), or in memory without `DATABASE_URL`. They are rebuilt only when the file or the model changes. The agent's `varbank_docs_search` tool returns the closest sections.
+
+```bash
+uv run python -m app.knowledge "InhouseDB filter"   # prepare and run a sample search
+uv run python -m evals.retrieval_eval               # free retrieval check: expected section in the top 3
+```
+
 ## HPO data package
 
 The package is built from `hp.obo` and `genes_to_phenotype.txt` (latest HPO release on GitHub) and `hgnc_complete_set.txt` (HGNC), and stored in the `hpo_package` table (the last two versions are kept). Run this on your own computer, not on the server:
@@ -55,16 +64,24 @@ Unit tests use a fake LLM and fake search (no network, no quota).
 uv run python -m evals.run_evals
 ```
 
-Runs 8 scenarios against the real model and Tavily (uses quota) and writes `evals/results.md`.
+Runs 13 scenarios against the real model and Tavily (uses quota) and writes `evals/results_<provider>.md`. `--provider claude` uses only Claude (spends credit); `--only <text>` runs matching scenarios.
 
 ## Configuration
 
 | Variable | Meaning |
 |---|---|
-| `GROQ_API_KEY`, `TAVILY_API_KEY` | Model and web search keys (server only) |
+| `PROVIDER_ORDER` | Providers tried in order; ones without a key are skipped. Default `cloudflare,groq` (no Claude, so local runs never spend Claude credit); production `claude,cloudflare,groq` |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT` | Claude (default `claude-haiku-5-5`, effort `medium`) |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_MODEL` | Cloudflare Workers AI (default `@cf/openai/gpt-oss-120b`) |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Groq (default `openai/gpt-oss-120b`); attached tables are shortened to 6,000 characters for Groq |
+| `TAVILY_API_KEY` | Web search key |
+| `NCBI_API_KEY` | Optional NCBI key for ClinVar lookups (10 instead of 3 requests per second) |
+| `EMBEDDING_MODEL`, `EMBEDDING_CACHE_DIR` | Local fastembed model for the Varbank guide (default `BAAI/bge-small-en-v1.5`); the Docker image downloads it to `/app/models` |
 | `ACCESS_KEY` | Shared key the extension must send (`Authorization: Bearer …`), ≥ 12 chars |
-| `GROQ_MODEL` | Groq model, default `openai/gpt-oss-120b` |
-| `MAX_HISTORY_TOKENS` | History sent per model call (default 3000, for Groq's free 8K tokens/minute) |
+| `MAX_HISTORY_TOKENS`, `CLOUDFLARE_MAX_HISTORY_TOKENS`, `CLAUDE_MAX_HISTORY_TOKENS` | History sent per model call (defaults 3000 for Groq's free 8K tokens/minute, 16000, 100000) |
+| `SUMMARY_TRIGGER_TOKENS` | When the conversation (without the latest table) passes this many tokens, older messages are replaced by a summary (default 12000) |
+| `CLAUDE_MONTHLY_BUDGET_USD` | Claude budget; when the estimated spending this month passes 80%, a warning is logged (default 40). `uv run python -m app.usage` prints this month's usage |
+| `USAGE_DB` | SQLite file for the usage log without `DATABASE_URL` (default `usage.db`) |
 | `DATABASE_URL` | Postgres (e.g. Neon) for conversations and the HPO package; if empty, SQLite files are used |
 | `CHECKPOINT_DB`, `HPO_DB` | SQLite files used without `DATABASE_URL` (defaults `checkpoints.db`, `hpo.db`) |
 | `ALLOWED_ORIGIN` | `chrome-extension://<id>` for CORS |

@@ -11,16 +11,18 @@ export const LIMITS = Object.freeze({
   MAX_HPO_ROWS: 10_000,
   MAX_HPO_TERMS: 100,
 
-  // AI'ya gönderim. Groq'un ücretsiz planı dakikada 8.000 token'a izin veriyor:
-  // varsayılan ~3.000 token, üst sınır ~4.500 token. Sunucu (schemas.py) eski sürümler
-  // bozulmasın diye hâlâ 120.000 karaktere kadar kabul ediyor.
-  DEFAULT_MAX_ATTACHMENT_CHARS: 12_000,
+  // AI'ya gönderim. Sunucu önce Claude'u (1M token bağlam) kullanıyor; filtrelenmiş 200-300
+  // satırlık bir tablo ~60.000 karakter. Sunucu (schemas.py) en fazla 120.000 kabul ediyor.
+  // Yedek sağlayıcı Groq'a giderken tabloyu sunucu kendisi kısaltır.
+  DEFAULT_MAX_ATTACHMENT_CHARS: 60_000,
   MIN_MAX_ATTACHMENT_CHARS: 2_000,
-  HARD_MAX_ATTACHMENT_CHARS: 16_000,
+  HARD_MAX_ATTACHMENT_CHARS: 120_000,
   MAX_USER_MESSAGE_CHARS: 8_000,
 
   // Depolama
   MAX_CONVERSATIONS: 50,
+  // Sunucu, son mesajı bu kadar günden eski sohbetleri siler (server/app/retention.py ile aynı).
+  SERVER_HISTORY_DAYS: 7,
 });
 
 export function clampAttachmentChars(value) {

@@ -177,11 +177,13 @@ describe('Key variant columns düğmesi', () => {
   it('önemli sütunları ve numune genotip sütununu seçer, diğerlerini seçmez', async () => {
     const { keyVariantColumnKeys } = await import('../src/sidepanel/tables/TablesView.jsx');
     const labels = ['Chr', 'Start', 'End', 'Size', 'Ref', 'Alt', 'EnsGene', 'HGNC', 'ConseqClass', 'Consequence', 'MutCDNA',
-      'MutProt', 'VarFreq', 'OMIM', 'pLI', 'Ih_wt/het/hom', 'GrA', 'A:PRID207:SID3261:AID100144:AHC-1P', 'B:PRID207:SID3259:AID100141:AHC-1V'];
+      'MutProt', 'InhouseFreq', 'VarFreq', 'VarInfo', 'OMIM', 'Orphanet', 'pLI', 'Ih_wt/het/hom', 'Ih_freq', 'MedPred dbNSFP',
+      'Prediction dbNSFP', 'CADD Phred', 'GrA', 'A:PRID207:SID3261:AID100144:AHC-1P', 'B:PRID207:SID3259:AID100141:AHC-1V'];
     const columns = labels.map((label, i) => ({ key: String(i + 1), label, hidden: false }));
     const chosen = keyVariantColumnKeys(columns).map((k) => columns[Number(k) - 1].label);
-    expect(chosen).toEqual(['Chr', 'Start', 'End', 'Ref', 'Alt', 'HGNC', 'ConseqClass', 'MutCDNA', 'MutProt', 'VarFreq', 'pLI',
-      'Ih_wt/het/hom', 'A:PRID207:SID3261:AID100144:AHC-1P', 'B:PRID207:SID3259:AID100141:AHC-1V']);
+    expect(chosen).toEqual(['Chr', 'Start', 'End', 'Ref', 'Alt', 'HGNC', 'ConseqClass', 'MutCDNA', 'MutProt', 'VarFreq', 'VarInfo',
+      'OMIM', 'Orphanet', 'pLI', 'Ih_wt/het/hom', 'Ih_freq', 'MedPred dbNSFP', 'CADD Phred',
+      'A:PRID207:SID3261:AID100144:AHC-1P', 'B:PRID207:SID3259:AID100141:AHC-1V']);
   });
 
   it('Chr ve HGNC olan tabloda düğme görünür', async () => {

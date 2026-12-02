@@ -18,7 +18,7 @@ def test_agent_asks_and_waits(monkeypatch, client):
 
     events = read_events(client.post("/chat", json={"thread_id": thread, "message": "Is this variant relevant?"}))
 
-    assert events == [("question", {"question": QUESTION, "options": OPTIONS}), ("done", {})]
+    assert events == [("question", {"question": QUESTION, "options": OPTIONS}), ("done", {"provider": "test"})]
     # Grafik durdu ve cevabı bekliyor.
     assert state_of(thread).interrupts
 
