@@ -1,15 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "Table Extractor",
-  "short_name": "Table Extractor",
+  "name": "Variant Analysis Assistant for Varbank 2.0",
+  "short_name": "Variant Assistant",
   "version": "2.2.0",
-  "description": "Extracts rows/columns from Varbank 2.0 tables as JSON and lets you discuss them with an AI assistant that can search the web.",
+  "description": "Filter Varbank 2.0 variants by patient phenotype (HPO), export tables as JSON and interpret them with an AI assistant.",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "storage", "unlimitedStorage", "declarativeContent"],
   "host_permissions": ["http://localhost:8000/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "side_panel": { "default_path": "sidepanel.html" },
-  "action": { "default_title": "Table Extractor" },
+  "action": { "default_title": "Variant Analysis Assistant" },
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "content_scripts": [
     {

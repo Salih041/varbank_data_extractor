@@ -6,7 +6,7 @@ import { join, relative, sep } from 'node:path';
 
 const DIST = 'dist';
 const manifest = JSON.parse(readFileSync(join(DIST, 'manifest.json'), 'utf8'));
-const out = join('release', `table-extractor-${manifest.version}.zip`);
+const out = join('release', `variant-analysis-assistant-${manifest.version}.zip`);
 
 // Mağaza paketi yerel geliştirme sunucusuna bağlı olamaz.
 if (JSON.stringify(manifest).includes('localhost')) {

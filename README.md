@@ -1,4 +1,6 @@
-# Table Extractor
+# Variant Analysis Assistant
+
+_Formerly "Table Extractor"._
 
 A Chrome extension (Manifest V3) for [Varbank 2.0](https://varbank.ccg.uni-koeln.de/varbank2/) that extracts selected rows and columns from its tables as **JSON**, filters variants by the patient's phenotype (**HPO**) and lets you discuss the data with an **AI assistant** that can search the web and ask you clarifying questions.
 

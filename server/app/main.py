@@ -32,7 +32,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Table Extractor Agent", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Variant Analysis Assistant Agent", version="0.1.0", lifespan=lifespan)
 logger = logging.getLogger("agent")
 # Bilgi satırları (ör. "answered by cloudflare") da loglara düşsün. HTTP kütüphanelerinin her istek
 # için yazdığı satırlar kapatılır: hem kalabalık yapar hem de adreste hesap kimliği görünür.

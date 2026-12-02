@@ -1,6 +1,6 @@
-# Table Extractor – Agent server
+# Variant Analysis Assistant – Agent server
 
-Python backend for the Table Extractor extension: a LangGraph agent served with FastAPI, and the HPO data package for the extension's phenotype filter.
+Python backend for the Variant Analysis Assistant extension: a LangGraph agent served with FastAPI, and the HPO data package for the extension's phenotype filter.
 
 ## Requirements
 
