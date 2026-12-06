@@ -325,3 +325,10 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.89rem; color
 }
 
 [hidden] { display: none !important; }
+
+/* Disease sekmesi: en iyi hastalığın adı uzun olabilir; satır kaydırılır, yazı biraz küçük. */
+.variant-table td.disease-name {
+  white-space: normal;
+  font-size: 0.9em;
+  max-width: 14rem;
+}

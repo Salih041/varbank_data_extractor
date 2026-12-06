@@ -98,17 +98,35 @@ def hpo_version():
     return info
 
 
-@app.get("/hpo/package")
-def hpo_package(request: Request):
+def send_package(request: Request, table: str):
     # Anahtar istemez; paket herkese açık HPO verisinden üretilir. Büyük olduğu için IP başına sınırlı.
     if not rate_limit.allow_hpo_download(client_ip(request)):
         return JSONResponse({"detail": "RATE_LIMIT"}, status_code=429)
-    package = hpo_store.latest_package()
+    package = hpo_store.latest_package(table)
     if package is None:
         return JSONResponse({"detail": "NO_PACKAGE"}, status_code=404)
     version, data = package
     # Veri zaten gzip'li saklanıyor; tarayıcı "Content-Encoding: gzip" görünce kendisi açar.
     return Response(content=data, media_type="application/json", headers={"Content-Encoding": "gzip"})
+
+
+@app.get("/hpo/package")
+def hpo_package(request: Request):
+    return send_package(request, hpo_store.GENE_TABLE)
+
+
+@app.get("/hpo/disease/version")
+def hpo_disease_version():
+    # Hastalık düzeyi paketi: gen paketinden ayrı saklanır ve ayrı indirilir.
+    info = hpo_store.latest_info(hpo_store.DISEASE_TABLE)
+    if info is None:
+        return JSONResponse({"detail": "NO_PACKAGE"}, status_code=404)
+    return info
+
+
+@app.get("/hpo/disease/package")
+def hpo_disease_package(request: Request):
+    return send_package(request, hpo_store.DISEASE_TABLE)
 
 
 @app.post("/chat")

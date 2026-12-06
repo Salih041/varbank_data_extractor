@@ -21,7 +21,7 @@ const HPO_ERRORS = {
   NO_VARIANT_GRID: 'No variant table on the page. Open the Variants tab in Varbank and click “Show variations”.',
   NO_HPO_BOX: 'Varbank’s HPO box was not found on this page.',
 };
-const hpoError = (code) => HPO_ERRORS[code] || errorText(code);
+export const hpoError = (code) => HPO_ERRORS[code] || errorText(code);
 
 const TERM_STATUS = {
   used: { label: '', className: 'term-chip' },
@@ -32,10 +32,11 @@ const TERM_STATUS = {
 };
 
 // Her girilen kodun durumu: kullanılacak, çok genel, belirti değil, tanınmayan.
-function termStatuses(codes, data, thresholds) {
+// prepare: hasta terimlerini ayıran fonksiyon (gen düzeyi ya da hastalık düzeyi).
+function termStatuses(codes, data, thresholds, prepare) {
   const statuses = new Map();
   if (!data) return statuses;
-  const terms = prepareTerms(codes, data, thresholds);
+  const terms = prepare(codes, data, thresholds);
   for (const t of terms.used) statuses.set(t.original, { status: 'used', id: t.id });
   for (const t of terms.tooGeneral) statuses.set(t.original, { status: 'tooGeneral', id: t.id });
   for (const t of terms.notPhenotype) statuses.set(t.original, { status: 'notPhenotype', id: t.id });
@@ -44,9 +45,9 @@ function termStatuses(codes, data, thresholds) {
   return statuses;
 }
 
-function DataStatus({ dataState, onDownload }) {
+export function DataStatus({ dataState, onDownload, label = 'HPO data' }) {
   const { status, local, remote, updateAvailable, busy, error } = dataState;
-  if (status === 'loading') return <p className="hint">Checking HPO data…</p>;
+  if (status === 'loading') return <p className="hint">Checking {label}…</p>;
 
   return (
     <div className="box hpo-data">
@@ -54,10 +55,10 @@ function DataStatus({ dataState, onDownload }) {
         <span>
           {local ? (
             <>
-              HPO data: <strong>{local.version}</strong>
+              {label}: <strong>{local.version}</strong>
             </>
           ) : (
-            'HPO data is not downloaded yet.'
+            `${label} is not downloaded yet.`
           )}
         </span>
         <span className="spacer" />
@@ -82,9 +83,9 @@ function DataStatus({ dataState, onDownload }) {
   );
 }
 
-function TermInput({ codes, setCodes, data, thresholds, tab, onMessage }) {
+export function TermInput({ codes, setCodes, data, thresholds, tab, onMessage, prepare = prepareTerms }) {
   const [text, setText] = useState('');
-  const statuses = useMemo(() => termStatuses(codes, data, thresholds), [codes, data, thresholds]);
+  const statuses = useMemo(() => termStatuses(codes, data, thresholds, prepare), [codes, data, thresholds, prepare]);
   const suggestions = useMemo(() => (data && parseCodes(text).length === 0 ? searchTerms(text, data) : []), [text, data]);
 
   const addCodes = (newCodes) => {
@@ -229,7 +230,8 @@ function VariantDetail({ group, data }) {
 
 // Kısa tablo: her varyant bir satır. Satıra tıklayınca ayrıntı açılır.
 // Uzun listelerde önce ilk 15 satır gösterilir.
-function VariantTable({ groups, data, usedCount }) {
+// Disease sekmesi kendi ayrıntı bileşenini (Detail) verir ve en iyi hastalık sütununu açar (showDisease).
+export function VariantTable({ groups, data, usedCount, Detail = VariantDetail, showDisease = false }) {
   const [openKey, setOpenKey] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const visible = showAll ? groups : groups.slice(0, FIRST_ROWS);
@@ -243,6 +245,7 @@ function VariantTable({ groups, data, usedCount }) {
             <th>Gene</th>
             <th>Class</th>
             <th title="Phenotype score: how specifically the gene fits the patient's terms">Score</th>
+            {showDisease && <th title="The gene's disease that fits the patient best">Disease</th>}
             {usedCount > 0 && <th title="How many of the patient's terms this gene matches">Terms</th>}
           </tr>
         </thead>
@@ -262,6 +265,7 @@ function VariantTable({ groups, data, usedCount }) {
                     <span className={`class-tag class-${(group.worst || 'other').toLowerCase()}`}>{group.worst || '—'}</span>
                   </td>
                   <td className="score">{score}</td>
+                  {showDisease && <td className="disease-name">{group.gene && group.gene.best ? group.gene.best.name : '–'}</td>}
                   {usedCount > 0 && (
                     <td className="muted">
                       {matchCount}/{usedCount}
@@ -270,8 +274,8 @@ function VariantTable({ groups, data, usedCount }) {
                 </tr>
                 {isOpen && (
                   <tr className="detail-row">
-                    <td colSpan={usedCount > 0 ? 4 : 3}>
-                      <VariantDetail group={group} data={data} />
+                    <td colSpan={3 + (usedCount > 0 ? 1 : 0) + (showDisease ? 1 : 0)}>
+                      <Detail group={group} data={data} />
                     </td>
                   </tr>
                 )}

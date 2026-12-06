@@ -4,6 +4,7 @@ import { useSettings } from './state/settings.js';
 import { useConversations } from './state/conversations.js';
 import TablesView from './tables/TablesView.jsx';
 import HpoView from './hpo/HpoView.jsx';
+import DiseaseView from './disease/DiseaseView.jsx';
 import ChatView from './chat/ChatView.jsx';
 import SettingsView from './settings/SettingsView.jsx';
 import { TextSizeStepper, useApplyTextSize } from './settings/TextSize.jsx';
@@ -11,6 +12,7 @@ import { TextSizeStepper, useApplyTextSize } from './settings/TextSize.jsx';
 const VIEWS = [
   ['tables', 'Tables'],
   ['hpo', 'HPO'],
+  ['disease', 'Disease'],
   ['chat', 'Chat'],
   ['settings', 'Settings'],
 ];
@@ -48,6 +50,10 @@ export default function App() {
   const hpoThresholds = useMemo(
     () => ({ minQuality: settings?.hpoMinQuality ?? 0.3, minIc: settings?.hpoMinIc ?? 0.5 }),
     [settings?.hpoMinQuality, settings?.hpoMinIc],
+  );
+  const diseaseThresholds = useMemo(
+    () => ({ minQuality: settings?.diseaseMinQuality ?? 0.3, minIc: settings?.diseaseMinIc ?? 0.5 }),
+    [settings?.diseaseMinQuality, settings?.diseaseMinIc],
   );
 
   const refreshTab = useCallback(() => {
@@ -113,6 +119,9 @@ export default function App() {
         {/* HPO da gizlenip korunur: sekme değişince terimler ve sonuç kaybolmasın. */}
         <div hidden={view !== 'hpo'}>
           <HpoView tab={tab} onAttach={attach} maxChars={settings.maxAttachmentChars} thresholds={hpoThresholds} />
+        </div>
+        <div hidden={view !== 'disease'}>
+          <DiseaseView tab={tab} onAttach={attach} maxChars={settings.maxAttachmentChars} thresholds={diseaseThresholds} />
         </div>
         <div hidden={view !== 'chat'} className="fill">
           <ChatView

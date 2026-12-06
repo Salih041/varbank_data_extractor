@@ -20,3 +20,10 @@ def test_all_key_columns_are_explained():
 
 def test_clinvar_classification_is_never_inferred_from_an_id():
     assert "Never state a ClinVar classification from an ID or from memory" in SYSTEM_PROMPT
+
+
+def test_disease_filter_columns_are_explained():
+    assert '"HPO disease filter"' in SYSTEM_PROMPT
+    for column in ("Disease", "Inheritance", "Disease_match"):
+        assert column in SYSTEM_PROMPT
+    assert "single disease" in SYSTEM_PROMPT

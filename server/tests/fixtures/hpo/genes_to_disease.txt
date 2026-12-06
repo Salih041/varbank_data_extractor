@@ -1,0 +1,9 @@
+ncbi_gene_id	gene_symbol	association_type	disease_id	source
+NCBIGene:1	A	MENDELIAN	OMIM:1	ftp://test
+NCBIGene:1	A	MENDELIAN	OMIM:5	ftp://test
+NCBIGene:2	B	MENDELIAN	OMIM:2	ftp://test
+NCBIGene:3	C	UNKNOWN	ORPHA:3	ftp://test
+NCBIGene:4	D	POLYGENIC	OMIM:4	ftp://test
+NCBIGene:6	G	MENDELIAN	OMIM:6	ftp://test
+NCBIGene:7	H	MENDELIAN	OMIM:7	ftp://test
+NCBIGene:99	Z	MENDELIAN	OMIM:6	ftp://test

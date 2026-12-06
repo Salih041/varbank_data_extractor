@@ -97,7 +97,7 @@ export function matchText(match, data) {
   return `${patient} ↔ ${common} (${match.quality.toFixed(2)})`;
 }
 
-function groupSummary(group, data) {
+export function groupSummary(group, data) {
   const first = group.rows[0];
   return {
     gene: first.symbol || first.ensGene,

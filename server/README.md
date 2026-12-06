@@ -30,6 +30,8 @@ Copy `.env.example` to `.env` and fill in the keys first (`ACCESS_KEY` must be a
 | `DELETE /threads/{id}` | yes | Deletes a conversation |
 | `GET /hpo/version` | no | Latest HPO package: `{version, createdAt, sizeBytes}`, 404 if none |
 | `GET /hpo/package` | no | The package as gzip-compressed JSON; 10 downloads per IP per hour |
+| `GET /hpo/disease/version` | no | Latest disease-level package (Disease tab), 404 if none |
+| `GET /hpo/disease/package` | no | The disease-level package as gzip-compressed JSON (same download limit) |
 
 ## Varbank guide (RAG)
 
@@ -40,7 +42,14 @@ uv run python -m app.knowledge "InhouseDB filter"   # prepare and run a sample s
 uv run python -m evals.retrieval_eval               # free retrieval check: expected section in the top 3
 ```
 
-## HPO data package
+## HPO data packages
+
+There are two packages, stored in separate tables:
+
+- gene level (`hpo_package`, HPO tab): from `genes_to_phenotype.txt`, information content over genes;
+- disease level (`hpo_disease_package`, Disease tab, `app/hpo/disease_build.py`): from `phenotype.hpoa` (NOT rows skipped, aspect P = phenotype, aspect I = inheritance) and `genes_to_disease.txt` (all association types), information content over all diseases with phenotypes. Follows the reference script `hpo_veri_uret_hastalik.py` from the specification.
+
+`publish` builds and saves both.
 
 The package is built from `hp.obo` and `genes_to_phenotype.txt` (latest HPO release on GitHub) and `hgnc_complete_set.txt` (HGNC), and stored in the `hpo_package` table (the last two versions are kept). Run this on your own computer, not on the server:
 

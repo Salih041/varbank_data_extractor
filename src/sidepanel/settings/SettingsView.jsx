@@ -182,27 +182,29 @@ function AppearanceSettings({ settings, update }) {
   );
 }
 
-function HpoSettings({ settings, update }) {
-  const changed =
-    settings.hpoMinQuality !== DEFAULT_SETTINGS.hpoMinQuality || settings.hpoMinIc !== DEFAULT_SETTINGS.hpoMinIc;
-  const quality = HPO_THRESHOLD_RANGES.hpoMinQuality;
-  const ic = HPO_THRESHOLD_RANGES.hpoMinIc;
+// İki filtrenin eşikleri: HPO sekmesi (hpoMinQuality / hpoMinIc) ve Disease sekmesi (diseaseMinQuality / diseaseMinIc).
+function HpoSettings({ settings, update, title = 'HPO filter', qualityKey = 'hpoMinQuality', icKey = 'hpoMinIc', tabName = 'HPO' }) {
+  const changed = settings[qualityKey] !== DEFAULT_SETTINGS[qualityKey] || settings[icKey] !== DEFAULT_SETTINGS[icKey];
+  const quality = HPO_THRESHOLD_RANGES[qualityKey];
+  const ic = HPO_THRESHOLD_RANGES[icKey];
 
   return (
     <fieldset className="box">
-      <legend>HPO filter</legend>
+      <legend>{title}</legend>
+      <p className="hint">Used by the {tabName} tab.</p>
       <label className="field">
         <span className="field-label value-label">
           <span>Minimum match quality</span>
-          <span className="value">{settings.hpoMinQuality.toFixed(2)}</span>
+          <span className="value">{settings[qualityKey].toFixed(2)}</span>
         </span>
         <input
           type="range"
           min={quality.min}
           max={quality.max}
           step={quality.step}
-          value={settings.hpoMinQuality}
-          onChange={(e) => update({ hpoMinQuality: Number(e.target.value) })}
+          aria-label={`${title}: minimum match quality`}
+          value={settings[qualityKey]}
+          onChange={(e) => update({ [qualityKey]: Number(e.target.value) })}
         />
       </label>
       <p className="hint">
@@ -212,15 +214,16 @@ function HpoSettings({ settings, update }) {
       <label className="field">
         <span className="field-label value-label">
           <span>Minimum term specificity (IC)</span>
-          <span className="value">{settings.hpoMinIc.toFixed(1)}</span>
+          <span className="value">{settings[icKey].toFixed(1)}</span>
         </span>
         <input
           type="range"
           min={ic.min}
           max={ic.max}
           step={ic.step}
-          value={settings.hpoMinIc}
-          onChange={(e) => update({ hpoMinIc: Number(e.target.value) })}
+          aria-label={`${title}: minimum term specificity`}
+          value={settings[icKey]}
+          onChange={(e) => update({ [icKey]: Number(e.target.value) })}
         />
       </label>
       <p className="hint">Patient terms less specific than this are skipped as too general.</p>
@@ -230,7 +233,7 @@ function HpoSettings({ settings, update }) {
           <button
             type="button"
             className="link"
-            onClick={() => update({ hpoMinQuality: DEFAULT_SETTINGS.hpoMinQuality, hpoMinIc: DEFAULT_SETTINGS.hpoMinIc })}
+            onClick={() => update({ [qualityKey]: DEFAULT_SETTINGS[qualityKey], [icKey]: DEFAULT_SETTINGS[icKey] })}
           >
             Reset to default (0.30 / 0.5)
           </button>
@@ -245,6 +248,14 @@ export default function SettingsView({ settings, update, onClearHistory }) {
     <div className="settings-view">
       <AppearanceSettings settings={settings} update={update} />
       <HpoSettings settings={settings} update={update} />
+      <HpoSettings
+        settings={settings}
+        update={update}
+        title="HPO disease filter"
+        qualityKey="diseaseMinQuality"
+        icKey="diseaseMinIc"
+        tabName="Disease"
+      />
       <AccessKeyForm />
       <PrivacySettings settings={settings} update={update} onClearHistory={onClearHistory} />
     </div>

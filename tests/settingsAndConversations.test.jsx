@@ -154,11 +154,21 @@ describe('HPO filtresi ayarları', () => {
     const { rerender } = render(<SettingsView settings={normalize({})} update={update} onClearHistory={() => {}} />);
     expect(screen.queryByRole('button', { name: /Reset to default \(0.30/ })).toBeNull();
 
-    fireEvent.change(screen.getByLabelText(/Minimum match quality/), { target: { value: '0.5' } });
+    fireEvent.change(screen.getByLabelText('HPO filter: minimum match quality'), { target: { value: '0.5' } });
     expect(update).toHaveBeenCalledWith({ hpoMinQuality: 0.5 });
 
     rerender(<SettingsView settings={normalize({ hpoMinQuality: 0.5 })} update={update} onClearHistory={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Reset to default \(0.30/ }));
     expect(update).toHaveBeenLastCalledWith({ hpoMinQuality: 0.3, hpoMinIc: 0.5 });
+  });
+
+  it('Disease sekmesinin eşikleri ayrı ayarlanır', () => {
+    expect(normalize({})).toMatchObject({ diseaseMinQuality: 0.3, diseaseMinIc: 0.5 });
+    expect(normalize({ diseaseMinIc: 9 })).toMatchObject({ diseaseMinIc: 5, hpoMinIc: 0.5 });
+
+    const update = vi.fn();
+    render(<SettingsView settings={normalize({})} update={update} onClearHistory={() => {}} />);
+    fireEvent.change(screen.getByLabelText('HPO disease filter: minimum term specificity'), { target: { value: '1.5' } });
+    expect(update).toHaveBeenCalledWith({ diseaseMinIc: 1.5 });
   });
 });

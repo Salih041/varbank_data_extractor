@@ -1,4 +1,4 @@
-# Paket için gereken üç kaynak dosyayı indirir ve HPO'nun en son sürüm adını öğrenir.
+# Paketler için gereken kaynak dosyaları indirir ve HPO'nun en son sürüm adını öğrenir.
 #
 # Elle çalıştırmak için:
 #   uv run python -m app.hpo.download <klasör>
@@ -12,12 +12,15 @@ HPO_RELEASE = "https://github.com/obophenotype/human-phenotype-ontology/releases
 SOURCES = {
     "hp.obo": HPO_RELEASE + "hp.obo",
     "genes_to_phenotype.txt": HPO_RELEASE + "genes_to_phenotype.txt",
+    # Hastalık düzeyi paketi için
+    "phenotype.hpoa": HPO_RELEASE + "phenotype.hpoa",
+    "genes_to_disease.txt": HPO_RELEASE + "genes_to_disease.txt",
     "hgnc_complete_set.txt": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
 }
 LATEST_RELEASE_API = "https://api.github.com/repos/obophenotype/human-phenotype-ontology/releases/latest"
 
 TIMEOUT_SECONDS = 60
-MAX_FILE_BYTES = 200 * 1024 * 1024  # bugün en büyüğü ~21 MB; çok daha büyüğü bir terslik demektir
+MAX_FILE_BYTES = 200 * 1024 * 1024  # bugün en büyüğü ~36 MB (phenotype.hpoa); çok daha büyüğü bir terslik demektir
 CHUNK_BYTES = 1024 * 1024
 HEADERS = {"User-Agent": "table-extractor-server"}
 

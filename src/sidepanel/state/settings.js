@@ -46,6 +46,8 @@ export function normalize(raw) {
     textSize: textSizeOf(r.textSize).id,
     hpoMinQuality: clampSetting('hpoMinQuality', r.hpoMinQuality),
     hpoMinIc: clampSetting('hpoMinIc', r.hpoMinIc),
+    diseaseMinQuality: clampSetting('diseaseMinQuality', r.diseaseMinQuality),
+    diseaseMinIc: clampSetting('diseaseMinIc', r.diseaseMinIc),
   };
 }
 

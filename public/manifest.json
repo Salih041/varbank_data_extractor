@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Variant Analysis Assistant for Varbank 2.0",
   "short_name": "Variant Assistant",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Filter Varbank 2.0 variants by patient phenotype (HPO), export tables as JSON and interpret them with an AI assistant.",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "storage", "unlimitedStorage", "declarativeContent"],

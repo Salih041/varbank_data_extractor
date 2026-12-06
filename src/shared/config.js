@@ -23,12 +23,18 @@ export const DEFAULT_SETTINGS = Object.freeze({
   // HPO filtresinin eşikleri (Şartname: ESIK_KALITE ve MIN_HASTA_IC)
   hpoMinQuality: 0.3,
   hpoMinIc: 0.5,
+  // Hastalık düzeyi filtresinin eşikleri (Disease sekmesi). Başlangıç değerleri aynı; IC hastalıklara
+  // göre hesaplandığı için ayrı ayarlanabilsin diye ayrı tutulur.
+  diseaseMinQuality: 0.3,
+  diseaseMinIc: 0.5,
 });
 
 // Ayarlarda girilebilecek HPO eşik aralıkları
 export const HPO_THRESHOLD_RANGES = Object.freeze({
   hpoMinQuality: { min: 0.05, max: 1, step: 0.05 },
   hpoMinIc: { min: 0, max: 5, step: 0.1 },
+  diseaseMinQuality: { min: 0.05, max: 1, step: 0.05 },
+  diseaseMinIc: { min: 0, max: 5, step: 0.1 },
 });
 
 // Panelin yazı boyutu ön ayarları (kök font-size, px). Tüm stiller rem cinsinden olduğu için

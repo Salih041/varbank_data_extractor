@@ -7,15 +7,15 @@ Variant Analysis Assistant (formerly "Table Extractor") is a Chrome extension th
 ## Data the extension accesses
 
 - **Website content:** On Varbank 2.0 pages only, the extension reads the text of the data tables shown on the page, when you open the side panel and choose to list or extract tables. It does not run on any other website.
-- **Your input:** chat messages you type, the patient's HPO terms you enter in the HPO tab, your settings, and the AI access key you enter.
+- **Your input:** chat messages you type, the patient's HPO terms you enter in the HPO and Disease tabs, your settings, and the AI access key you enter.
 
 Varbank data may include health and genetic information about patients or samples. Treat it according to your institution's rules.
 
 ## How data is used and where it goes
 
 - **Extraction and export** happen entirely in your browser. Downloaded or copied JSON goes only where you put it.
-- **HPO phenotype filter** runs entirely in your browser. The patient's HPO terms are kept only in the panel's memory while it is open; they are not saved and not sent to any server. The only exception is when you choose **Add to chat**: the HPO result table (genes, variants, scores and the matched phenotype names) is then sent like any other attached table, together with the patient's HPO terms (codes and names) so the assistant knows the phenotype. HPO terms do not identify a person; they are shown in the send confirmation and are sent even when "Do not send sample name / ID columns" is on.
-- **HPO data download:** the HPO tab downloads a public data package (Human Phenotype Ontology and HGNC gene names) from the Variant Analysis Assistant server. This request contains no personal or patient data; like any web request it reveals your IP address. The server keeps the IP address in memory for at most one hour for rate limiting; the hosting provider's (Google Cloud) standard request logs may also record it.
+- **HPO phenotype filters** (the gene-level HPO tab and the disease-level Disease tab) run entirely in your browser. The patient's HPO terms are kept only in the panel's memory while it is open; they are not saved and not sent to any server. The only exception is when you choose **Add to chat**: the HPO result table (genes, variants, scores and the matched phenotype names) is then sent like any other attached table, together with the patient's HPO terms (codes and names) so the assistant knows the phenotype. HPO terms do not identify a person; they are shown in the send confirmation and are sent even when "Do not send sample name / ID columns" is on.
+- **HPO data download:** the HPO and Disease tabs each download a public data package (Human Phenotype Ontology and HGNC gene names) from the Variant Analysis Assistant server. This request contains no personal or patient data; like any web request it reveals your IP address. The server keeps the IP address in memory for at most one hour for rate limiting; the hosting provider's (Google Cloud) standard request logs may also record it.
 - **AI chat** (only if you have an access key and send a message):
   - Your message — and, only if you attached it, the extracted table data — is sent to the **Variant Analysis Assistant AI server** operated by the developer of this extension.
   - The server forwards the conversation to one AI provider to generate a reply: **Anthropic, PBC** (Claude) first; if it is unavailable, **Cloudflare, Inc.** (Workers AI) or **Groq, Inc.** as backups (all in the United States). The panel shows which provider answered. These providers state that data sent through their APIs is not used to train their models; their handling of the data is governed by their own terms and privacy policies.
@@ -37,7 +37,7 @@ Varbank data may include health and genetic information about patients or sample
 Stored with `chrome.storage` in your browser profile only (not synced):
 - your AI access key (or, if you choose, kept only until the browser closes) and a random install ID,
 - settings and column preferences,
-- the downloaded HPO data package (public data, several MB; this is why the extension asks for the `unlimitedStorage` permission),
+- the downloaded HPO data packages (public data, several MB each; this is why the extension asks for the `unlimitedStorage` permission),
 - chat history including attached data (can be turned off and deleted at any time in Settings).
 
 Removing the extension deletes this data from your device.
