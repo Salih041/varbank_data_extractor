@@ -106,6 +106,13 @@ def build(name: str, s: Settings = settings):
     return BUILDERS[name](s)
 
 
+def summary_trigger(name: str, s: Settings = settings) -> int:
+    # Özetleme eşiği asıl (ilk) sağlayıcıya göre seçilir; Claude diğerlerine göre kısıtlanmaz.
+    if name == "claude":
+        return s.claude_summary_trigger_tokens
+    return s.summary_trigger_tokens
+
+
 def history_limit(name: str, s: Settings = settings) -> int:
     # Modele bir çağrıda gönderilecek geçmişin üst sınırı (token).
     if name == "claude":

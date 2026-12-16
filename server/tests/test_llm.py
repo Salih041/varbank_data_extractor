@@ -1,6 +1,6 @@
 import pytest
 
-from app.agent.llm import build, provider_names
+from app.agent.llm import build, history_limit, provider_names, summary_trigger
 from app.config import Settings
 
 
@@ -16,6 +16,13 @@ def test_default_order_does_not_use_claude():
 def test_order_is_read_and_missing_keys_are_skipped():
     s = make_settings(provider_order="claude,cloudflare,groq", anthropic_api_key="sk-ant-FAKE", groq_api_key="gsk_FAKE")
     assert provider_names(s) == ["claude", "groq"]
+
+
+def test_claude_gets_its_own_summary_trigger_and_history():
+    s = make_settings()
+    assert summary_trigger("claude", s) == 50000
+    assert summary_trigger("cloudflare", s) == 14000
+    assert history_limit("claude", s) == 80000
 
 
 def test_empty_key_counts_as_missing():

@@ -1,7 +1,10 @@
 # Agent grafiği:
 #
-#   START -> summarize -> agent --(araç istedi mi?)--> tools -> agent -> ... -> END
-#                               \--(istemedi)-------> END
+#   START -> summarize -> recall -> agent --(araç istedi mi?)--> tools -> remember -> agent -> ... -> END
+#                                         \--(istemedi)-------> END
+#
+# recall: sorudaki anahtarlarla sohbet hafızasından ilgili kayıtları bulur (modele istekte eklenir).
+# remember: araç sonuçlarını kurallara göre sohbet hafızasına yazar (app/memory/rules.py).
 
 import logging
 import time
@@ -13,12 +16,17 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from app import usage as usage_log
-from app.agent.llm import build, history_limit, provider_names
-from app.agent.prompts import DATA_CLOSE, DATA_OPEN, SUMMARY_HEADER, SUMMARY_PROMPT, SYSTEM_PROMPT
-from app.agent.tools import ask_user, clinvar_lookup, varbank_docs_search, web_search
+from app.agent.llm import build, history_limit, provider_names, summary_trigger
+from app.agent.prompts import (
+    DATA_CLOSE, DATA_OPEN, MEMORY_CLOSE, MEMORY_OPEN, SUMMARY_HEADER, SUMMARY_PROMPT, SYSTEM_PROMPT, WEB_CLOSE, WEB_OPEN,
+)
+from app.agent.tools import ask_user, clinvar_lookup, memory_search, varbank_docs_search, web_search
 from app.checkpoint import checkpointer
 from app.config import settings
 from app.errors import cooldown_seconds, should_fall_back
+from app.memory import keys as memory_keys
+from app.memory import rules as memory_rules
+from app.memory import store as memory_store
 
 logger = logging.getLogger(__name__)
 
@@ -32,18 +40,31 @@ MAX_SEARCHES_PER_TURN = 3
 MAX_CLINVAR_PER_TURN = 5
 # Bir soru için en fazla bu kadar Varbank rehberi araması yapılır.
 MAX_DOCS_PER_TURN = 3
+# Bir soru için en fazla bu kadar sohbet hafızası araması yapılır.
+MAX_MEMORY_PER_TURN = 3
 
-tools = [web_search, clinvar_lookup, varbank_docs_search, ask_user]
+# Hafıza kapalıysa (MEMORY_ENABLED=false) memory_search modele hiç sunulmaz.
+tools = [web_search, clinvar_lookup, varbank_docs_search] + ([memory_search] if settings.memory_enabled else []) + [ask_user]
 
 # Özetlemede son bu kadar soru-cevap turu olduğu gibi kalır.
 SUMMARY_KEEP_TURNS = 2
 # Özetleyiciye gönderilecek eski konuşma metninin üst sınırı (karakter).
 MAX_TRANSCRIPT_CHARS = 40_000
 
+# Hafızadan her soruya otomatik eklenen bilginin üst sınırı (token). Asıl sağlayıcı Claude; Groq'un dakikalık
+# 8.000 token sınırı dar olduğu için Groq'a yalnızca en önemlileri (kullanıcının cevapları) sığar.
+MEMORY_TOKENS = {"claude": 2000, "cloudflare": 1500, "groq": 300}
+# Her soruda modele verilen son ask_user cevabı sayısı.
+RECALL_ANSWERS = 3
+# Anahtarla bulunup eklenen en fazla kayıt sayısı.
+RECALL_RECORDS = 6
+
 
 class State(MessagesState):
     # Özetlenip silinen eski mesajların özeti (boşsa henüz özet yok).
     summary: str
+    # recall düğümünün bu soru için hafızadan bulduğu kayıtlar: [{"kind": ..., "text": ...}]
+    memory: list
 
 
 @dataclass
@@ -60,6 +81,8 @@ class Provider:
     # Tablo eki için üst sınır (karakter). None: sınır yok. Groq'un dakikalık 8K token sınırı
     # büyük tabloları kaldırmadığı için Groq'a giderken tablo kısaltılır.
     max_table_chars: int | None = None
+    # Hafızadan otomatik eklenecek bilginin üst sınırı (token).
+    max_memory_tokens: int = 1500
 
 
 def make_provider(name: str) -> Provider:
@@ -72,6 +95,7 @@ def make_provider(name: str) -> Provider:
         history_limit(name),
         append_only=name == "claude",
         max_table_chars=GROQ_MAX_TABLE_CHARS if name == "groq" else None,
+        max_memory_tokens=MEMORY_TOKENS.get(name, 1500),
     )
 
 
@@ -103,6 +127,7 @@ def tool_limit_reached(messages) -> bool:
         searches_this_turn(messages, "web_search") >= MAX_SEARCHES_PER_TURN
         or searches_this_turn(messages, "clinvar_lookup") >= MAX_CLINVAR_PER_TURN
         or searches_this_turn(messages, "varbank_docs_search") >= MAX_DOCS_PER_TURN
+        or searches_this_turn(messages, "memory_search") >= MAX_MEMORY_PER_TURN
     )
 
 
@@ -159,6 +184,14 @@ def without_thinking(messages):
     return cleaned
 
 
+def without_old_thinking(messages):
+    # Önceki turlardaki düşünme blokları çıkarılır, bu turunkiler (araç döngüsü sürerken gerekli) kalır.
+    # Hafıza bloğu her turda yalnızca o turun sorusuna eklendiği için önceki soruların içeriği değişmiş olur;
+    # Claude eski düşünme bloklarını içeriğine bağlı tuttuğu için bunlar gönderilirse 400 hatası verir.
+    last_human = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
+    return without_thinking(messages[:last_human]) + messages[last_human:]
+
+
 def as_plain_text(messages):
     # Claude'un cevapları parça listesi (düşünme, metin, araç çağrısı) olarak saklanır. Diğer
     # sağlayıcılar düz metin bekliyor; araç çağrıları zaten ayrıca (tool_calls) gönderiliyor.
@@ -190,7 +223,39 @@ def shorten_table(message, max_chars: int):
     return message.model_copy(update={"content": shortened})
 
 
-def messages_for(provider: Provider, all_messages, summary: str = ""):
+def memory_body(item) -> str:
+    # Kaydın, araç sonucunda da aynen geçen kısmı (başlık satırı hariç).
+    if item["kind"] == "ask_user":
+        return item["text"].split("User answered:", 1)[-1].strip()
+    return item["text"].split("\n", 1)[-1]
+
+
+def with_memory(messages, memory, max_tokens: int):
+    # Hafıza kayıtları son kullanıcı mesajının başına eklenir (yalnızca bu istekte; sohbete yazılmaz).
+    # Sistem prompt'una eklenmez: orası her turda değişirse Claude'un önbelleği baştan bozulurdu.
+    # Modele giden mesajlarda zaten duran bilgi (ör. araç sonucu henüz özetlenmemişse) tekrar eklenmez.
+    visible = "\n".join(str(m.content) for m in messages)
+    lines, size = [], 0
+    for item in memory:
+        if memory_body(item) in visible:
+            continue
+        text = item["text"]
+        if item["kind"] == "web":
+            text = f"{WEB_OPEN}\n{text}\n{WEB_CLOSE}"
+        if size + len(text) > max_tokens * 4:  # ~4 karakter = 1 token
+            continue
+        lines.append(text)
+        size += len(text)
+    if not lines:
+        return messages
+    block = f"{MEMORY_OPEN}\n" + "\n\n".join(lines) + f"\n{MEMORY_CLOSE}\n\n"
+    last = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
+    messages = list(messages)
+    messages[last] = messages[last].model_copy(update={"content": block + messages[last].content})
+    return messages
+
+
+def messages_for(provider: Provider, all_messages, summary: str = "", memory=()):
     # Claude'a eski web aramaları da gider (çıkarmak geçmişi değiştirmek olur); diğerlerinde
     # token tasarrufu için çıkarılır.
     history = all_messages if provider.append_only else without_old_searches(all_messages)
@@ -207,6 +272,8 @@ def messages_for(provider: Provider, all_messages, summary: str = ""):
         # eski düşüncelerini görmeden cevap verir ama istek hata vermez.
         if len(trimmed) != len(history) or trimmed[0] is not history[0]:
             trimmed = without_thinking(trimmed)
+        else:
+            trimmed = without_old_thinking(trimmed)
     else:
         trimmed = as_plain_text(trimmed)
     if provider.max_table_chars:
@@ -214,6 +281,8 @@ def messages_for(provider: Provider, all_messages, summary: str = ""):
             shorten_table(m, provider.max_table_chars) if isinstance(m, HumanMessage) and DATA_OPEN in m.content else m
             for m in trimmed
         ]
+
+    trimmed = with_memory(trimmed, memory, provider.max_memory_tokens)
 
     system = SYSTEM_PROMPT + (f"\n\n{SUMMARY_HEADER}\n{summary}" if summary else "")
     return [SystemMessage(system)] + trimmed
@@ -282,12 +351,13 @@ def invoke_with_fallback(build_messages, use_tools: bool, purpose: str = "answer
 def agent(state: State):
     history = state["messages"]
     summary = state.get("summary", "")
+    memory = state.get("memory") or []
     # Arama hakkı bittiyse model durmadan aramaya devam edemez, cevap yazmak zorunda kalır.
     if tool_limit_reached(history):
         note = [SystemMessage(SEARCH_LIMIT_NOTE)]
-        reply = invoke_with_fallback(lambda p: messages_for(p, history, summary) + note, use_tools=False)
+        reply = invoke_with_fallback(lambda p: messages_for(p, history, summary, memory) + note, use_tools=False)
     else:
-        reply = invoke_with_fallback(lambda p: messages_for(p, history, summary), use_tools=True)
+        reply = invoke_with_fallback(lambda p: messages_for(p, history, summary, memory), use_tools=True)
     return {"messages": [reply]}
 
 
@@ -330,7 +400,7 @@ def summarize(state: State):
     if not isinstance(messages[-1], HumanMessage):
         return {}
     table = latest_table_message(messages)
-    if count_tokens_approximately([m for m in messages if m is not table]) <= settings.summary_trigger_tokens:
+    if count_tokens_approximately([m for m in messages if m is not table]) <= summary_trigger(providers[0].name):
         return {}
     human_positions = [i for i, m in enumerate(messages) if isinstance(m, HumanMessage)]
     if len(human_positions) <= SUMMARY_KEEP_TURNS:
@@ -362,16 +432,61 @@ def summarize(state: State):
     return {"summary": reply.text.strip(), "messages": removed + cleaned}
 
 
+def question_text(message) -> str:
+    # Kullanıcının yazdığı soru; tablo eki varsa tablo hariç (tablodaki genler her kaydı çağırmasın).
+    text = message.content
+    if DATA_OPEN in text:
+        text = text[text.index(DATA_CLOSE) + len(DATA_CLOSE):]
+    return text
+
+
+def recall(state: State, config):
+    # Yeni bir soru geldiğinde hafızadan ilgili kayıtlar bulunur: önce kullanıcının son cevapları (her zaman),
+    # sonra sorudaki anahtarlarla (gen, varyant, HP kodu...) eşleşen kayıtlar.
+    messages = state["messages"]
+    if not settings.memory_enabled or not isinstance(messages[-1], HumanMessage):
+        return {"memory": []}
+    thread_id = config["configurable"]["thread_id"]
+    try:
+        answers = memory_store.latest(thread_id, "ask_user", RECALL_ANSWERS)
+        keys = memory_keys.from_text(question_text(messages[-1]), all_symbols=True)
+        matches = [r for r in memory_store.by_keys(thread_id, keys) if r["kind"] != "ask_user"][:RECALL_RECORDS]
+    except Exception as error:
+        logger.warning("memory recall failed (%s)", type(error).__name__)
+        return {"memory": []}
+    found = [{"kind": r["kind"], "text": r["text"]} for r in answers + matches]
+    if found:
+        logger.info("memory: recalled %d records", len(found))
+    return {"memory": found}
+
+
+def remember(state: State, config):
+    # Hafızaya yazılamazsa sohbet bozulmaz: yalnızca logda uyarı kalır.
+    if not settings.memory_enabled:
+        return {}
+    try:
+        saved = memory_rules.remember(config["configurable"]["thread_id"], state["messages"])
+        if saved:
+            logger.info("memory: saved %d records", saved)
+    except Exception as error:
+        logger.warning("memory save failed (%s)", type(error).__name__)
+    return {}
+
+
 builder = StateGraph(State)
 builder.add_node("summarize", summarize)
+builder.add_node("recall", recall)
 builder.add_node("agent", agent)
 builder.add_node("tools", ToolNode(tools))
+builder.add_node("remember", remember)
 
 builder.add_edge(START, "summarize")
-builder.add_edge("summarize", "agent")
+builder.add_edge("summarize", "recall")
+builder.add_edge("recall", "agent")
 # Cevapta araç çağrısı varsa "tools" düğümüne, yoksa END'e gider.
 builder.add_conditional_edges("agent", tools_condition)
-builder.add_edge("tools", "agent")
+builder.add_edge("tools", "remember")
+builder.add_edge("remember", "agent")
 
 # Checkpointer (app/checkpoint.py): her adımdan sonra defterin (state) bir kopyasını veritabanına yazar.
 # Aynı thread_id ile gelen sonraki istek, defteri kaldığı yerden açar.

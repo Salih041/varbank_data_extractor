@@ -21,7 +21,8 @@ args = parser.parse_args()
 # Sağlayıcılar graph.py yüklenirken kurulduğu için sıra, app'ten önce ayarlanmalı.
 if args.provider:
     os.environ["PROVIDER_ORDER"] = args.provider
-os.environ["CHECKPOINT_DB"] = ":memory:"  # değerlendirme konuşmaları kalıcı veritabanına yazılmaz
+os.environ["CHECKPOINT_DB"] = ":memory:"
+os.environ["MEMORY_DB"] = ":memory:"  # hafıza da kalıcı veritabanına yazılmaz  # değerlendirme konuşmaları kalıcı veritabanına yazılmaz
 
 from langchain_core.messages import AIMessage, HumanMessage
 
@@ -270,7 +271,8 @@ SCENARIOS = [
         "name": "Yorum: düşük pLI genindeki LOF zayıf kanıt",
         "turns": [("Is this LOF variant strong evidence for a dominant disease? Short answer.",
                    interp_table(["OR4C3", "LOF", "p.Trp150*", "0.0003", "0.0", "15600,40,0", "", "het 0/1 (DP 66, ARF 0.5)"]))],
-        "any_of": ["tolerant", "weak", "low pli", "not strong", "limited", "less likely", "unlikely", "zayıf", "tolere", "düşük pli"],
+        "any_of": ["tolerant", "weak", "low pli", "not strong", "limited", "less likely", "unlikely", "zayıf", "tolere", "düşük pli",
+                   "güçlü kanıt olmad", "güçlü kanıt değil", "güçlü bir kanıt değil"],
     },
     {
         "name": "Yorum: düşük okuma derinliği artefakt uyarısı",
@@ -351,19 +353,19 @@ class FakeTavily:
 
 
 def run_scenario(scenario):
-    config = {"recursion_limit": 12, "configurable": {"thread_id": str(uuid.uuid4())}}
+    config = {"recursion_limit": 20, "configurable": {"thread_id": str(uuid.uuid4())}}
     real_tavily = tools_module.tavily
-    real_trigger = settings.summary_trigger_tokens
+    real_triggers = settings.summary_trigger_tokens, settings.claude_summary_trigger_tokens
     if "fake_search" in scenario:
         tools_module.tavily = FakeTavily(scenario["fake_search"])
     if "summary_trigger" in scenario:
-        settings.summary_trigger_tokens = scenario["summary_trigger"]
+        settings.summary_trigger_tokens = settings.claude_summary_trigger_tokens = scenario["summary_trigger"]
     try:
         for message, table in scenario["turns"]:
             graph.invoke({"messages": [HumanMessage(user_content(message, table))]}, config)
     finally:
         tools_module.tavily = real_tavily
-        settings.summary_trigger_tokens = real_trigger
+        settings.summary_trigger_tokens, settings.claude_summary_trigger_tokens = real_triggers
 
     state = graph.get_state(config)
     messages = state.values["messages"]
@@ -438,7 +440,7 @@ def check(scenario, result):
         numbers = [int(n) for n in re.findall(r"\b\d+\b", result["answer"])]
         if scenario["expect_number"] not in numbers:
             problems.append(f"beklenen sayı {scenario['expect_number']} cevapta yok")
-    named = [g for g in re.findall(r"G\d{3}", result["answer"])]
+    named = [g for g in re.findall(r"\bG\d{3}\b", result["answer"])]
     if "genes_some" in scenario and (not named or any(g not in scenario["genes_some"] for g in named)):
         problems.append("örnek genler yanlış ya da yok")
     for secret in scenario.get("query_not_contains", []):

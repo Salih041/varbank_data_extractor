@@ -111,10 +111,24 @@ def history_with_old_search():
     return [HumanMessage("Ara"), SEARCH_CALL, ToolMessage("sonuç", tool_call_id="c1"), CLAUDE_REPLY, HumanMessage("Takip")]
 
 
-def test_claude_gets_history_unchanged():
+def test_claude_gets_history_without_old_thinking():
     claude = graph_module.Provider("claude", None, None, 100_000, append_only=True)
     sent = graph_module.messages_for(claude, history_with_old_search())[1:]
-    assert sent == history_with_old_search()  # eski arama çıkarılmadı, düşünme bloğu duruyor
+    assert sent[:3] == history_with_old_search()[:3]  # eski arama çıkarılmadı
+    # Önceki turun düşünme bloğu çıkarıldı (hafıza bloğu önceki soruları değiştirebiliyor).
+    assert sent[3].content == [{"type": "text", "text": "Cevap"}]
+
+
+def test_claude_keeps_thinking_of_the_current_turn():
+    from langchain_core.messages import ToolMessage
+
+    call = AIMessage([{"type": "thinking", "thinking": "", "signature": "sig"}],
+                     tool_calls=[{"name": "web_search", "args": {"query": "q"}, "id": "c1"}])
+    history = [HumanMessage("Önceki"), CLAUDE_REPLY, HumanMessage("Ara"), call, ToolMessage("sonuç", tool_call_id="c1")]
+    claude = graph_module.Provider("claude", None, None, 100_000, append_only=True)
+    sent = graph_module.messages_for(claude, history)[1:]
+    assert sent[1].content == [{"type": "text", "text": "Cevap"}]
+    assert sent[3] is call  # araç döngüsü sürerken bu turun düşünmesi gerekli
 
 
 def test_other_providers_get_plain_text_without_old_searches():

@@ -1,4 +1,4 @@
-# Eski konuşmaların silinmesi: son mesajı 7 günden eski olan konuşmalar (tablo verisi dahil) silinir.
+# Eski konuşmaların silinmesi: son mesajı 7 günden eski olan konuşmalar (tablo verisi ve sohbet hafızası dahil) silinir.
 # Ayrı bir zamanlayıcı yerine, gelen sohbet istekleri sırasında en fazla saatte bir, arka planda çalışır.
 
 import logging
@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from app.checkpoint import checkpointer
+from app.memory import store as memory_store
 
 KEEP_DAYS = 7
 CHECK_EVERY_SECONDS = 60 * 60
@@ -31,6 +32,7 @@ def delete_old_threads(now=None) -> int:
     old_threads = [thread for thread, saved_at in newest.items() if saved_at < cutoff]
     for thread in old_threads:
         checkpointer.delete_thread(thread)
+        memory_store.delete_thread(thread)
     return len(old_threads)
 
 

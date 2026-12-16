@@ -38,9 +38,12 @@ class Settings(BaseSettings):
     # Bağlamı geniş sağlayıcılar daha uzun geçmiş alır. Cloudflare'de her token günlük ücretsiz
     # kotadan düştüğü için orta seviyede tutuldu.
     cloudflare_max_history_tokens: int = 16000
-    claude_max_history_tokens: int = 100000
+    # Haiku 5.5'te 100K token'ı aşan istek 5 kat fiyatlanıyor; sayım yaklaşık olduğu için pay bırakıldı.
+    claude_max_history_tokens: int = 80000
     # Sohbetin geçmişi (son tablo hariç) bu kadar token'ı geçince eski mesajlar özetlenir.
-    summary_trigger_tokens: int = 12000
+    # Hangisinin kullanılacağına sıradaki ilk sağlayıcı karar verir: Claude öndeyse uzun eşik.
+    summary_trigger_tokens: int = 14000
+    claude_summary_trigger_tokens: int = 50000
     allowed_origin: str = ""
     # Cloud Run gibi bir ön sunucunun arkasında true olmalı (gerçek IP, X-Forwarded-For'dan okunur).
     trust_proxy_headers: bool = False
@@ -52,6 +55,10 @@ class Settings(BaseSettings):
     hpo_db: str = "hpo.db"
     # DATABASE_URL yoksa model kullanım kaydının tutulduğu SQLite dosyası.
     usage_db: str = "usage.db"
+    # DATABASE_URL yoksa sohbet hafızasının (chat_memory) tutulduğu SQLite dosyası.
+    memory_db: str = "memory.db"
+    # Sohbet hafızası açık mı. false: hiçbir şey yazılmaz ve okunmaz (önce/sonra ölçümü ve acil kapatma için).
+    memory_enabled: bool = True
     # Varbank bilgi kaynağının (varbank_docs_search) metinlerini vektöre çeviren yerel model.
     # Değiştirilirse vektörler bir sonraki açılışta kendiliğinden yeniden oluşturulur.
     embedding_model: str = "BAAI/bge-small-en-v1.5"

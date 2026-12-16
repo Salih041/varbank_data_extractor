@@ -22,6 +22,7 @@ from app.client_ip import client_ip
 from app.config import settings
 from app.errors import error_code, retry_after
 from app.hpo import store as hpo_store
+from app.memory import store as memory_store
 from app.retention import cleanup_in_background
 from app.schemas import ChatRequest
 
@@ -40,9 +41,9 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 for noisy in ("httpx", "httpx2", "httpcore"):
     logging.getLogger(noisy).setLevel(logging.WARNING)
 
-# agent -> tools -> agent zincirinin her halkası bir adım. Arama sayısını graph.py sınırlar;
+# summarize -> recall -> (agent -> tools -> remember) ... zincirinin her düğümü bir adım. Arama sayısını graph.py sınırlar;
 # bu, beklenmedik bir döngüye karşı son güvenlik ağıdır.
-MAX_GRAPH_STEPS = 12
+MAX_GRAPH_STEPS = 20
 # Model "düşünürken" en fazla bu sıklıkta status olayı gönderilir.
 STATUS_EVERY_SECONDS = 5
 # En büyük geçerli istek (120.000 karakter tablo + 8.000 karakter mesaj) bunun altında kalır.
@@ -155,9 +156,11 @@ def chat(req: ChatRequest, request: Request, install_id: UUID = Header(alias="X-
 
 @app.delete("/threads/{thread_id}", status_code=204)
 def delete_thread(thread_id: UUID, request: Request, install_id: UUID = Header(alias="X-Install-Id")):
-    # Kullanıcı konuşmayı eklentide silince sunucudaki kaydı (tablo verisi dahil) da silinir.
+    # Kullanıcı konuşmayı eklentide silince sunucudaki kaydı (tablo verisi ve sohbet hafızası dahil) da silinir.
     check_access_key(request)
-    checkpointer.delete_thread(thread_key(install_id, thread_id))
+    key = thread_key(install_id, thread_id)
+    checkpointer.delete_thread(key)
+    memory_store.delete_thread(key)
 
 
 def clinvar_label(args: dict) -> str:
@@ -219,10 +222,13 @@ def events(graph_input, config):
                     elif call["name"] == "varbank_docs_search":
                         query = call["args"].get("query", "")
                         yield sse("tool_start", {"tool": "varbank_docs_search", "query": f"Varbank guide: {query}"})
+                    elif call["name"] == "memory_search":
+                        query = call["args"].get("query", "")
+                        yield sse("tool_start", {"tool": "memory_search", "query": f"Conversation memory: {query}"})
 
             elif "tools" in data:
                 for tool_message in data["tools"]["messages"]:
-                    if tool_message.name in ("web_search", "clinvar_lookup", "varbank_docs_search"):
+                    if tool_message.name in ("web_search", "clinvar_lookup", "varbank_docs_search", "memory_search"):
                         yield sse("tool_result", {"tool": tool_message.name, "sources": tool_message.artifact or []})
 
             elif "__interrupt__" in data:

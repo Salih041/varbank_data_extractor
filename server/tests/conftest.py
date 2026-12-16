@@ -12,11 +12,13 @@ os.environ["PROVIDER_ORDER"] = "groq"
 # Testler gerçek konuşma veritabanına yazmaz; her şey bellekte kalır.
 os.environ["CHECKPOINT_DB"] = ":memory:"
 os.environ["USAGE_DB"] = ":memory:"
+os.environ["MEMORY_DB"] = ":memory:"
 # Testler sabit bir erişim anahtarı kullanır (gerçek .env anahtarı değil).
 os.environ["ACCESS_KEY"] = "test-access-key-123"
 
 import uuid
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -27,6 +29,7 @@ from app.agent import graph as graph_module
 from app.agent import tools as tools_module
 from app import auth, rate_limit
 from app.main import app, thread_key
+from app.memory import rules as memory_rules
 
 
 class FakeLLM(GenericFakeChatModel):
@@ -117,3 +120,18 @@ def client():
     auth.reset()
     headers = {"X-Install-Id": INSTALL_ID, "Authorization": f"Bearer {ACCESS_KEY}"}
     return TestClient(app, headers=headers)
+
+
+def fake_embed(texts):
+    # Gerçek embedding modeli testlerde yüklenmez: metinden türetilen sabit, uzunluğu 1 olan bir vektör.
+    vectors = []
+    for text in texts:
+        rng = np.random.default_rng(sum(text.encode()) % 2**32)
+        vector = rng.normal(size=384).astype(np.float32)
+        vectors.append(vector / np.linalg.norm(vector))
+    return np.array(vectors)
+
+
+@pytest.fixture(autouse=True)
+def no_real_embedding(monkeypatch):
+    monkeypatch.setattr(memory_rules, "embed_documents", fake_embed)

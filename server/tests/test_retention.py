@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from app import retention
 from app.agent.graph import graph
+from app.memory import store
 from tests.conftest import config_for, new_thread, use_fake_llm
 
 
@@ -23,9 +24,13 @@ def test_conversations_older_than_7_days_are_deleted(monkeypatch, client):
     thread = new_thread()
     client.post("/chat", json={"thread_id": thread, "message": "hi"})
 
+    key = config_for(thread)["configurable"]["thread_id"]
+    store.add(key, "web", "saved earlier")
+
     eight_days_later = datetime.now(timezone.utc) + timedelta(days=8)
     assert retention.delete_old_threads(now=eight_days_later) >= 1
     assert not has_messages(thread)
+    assert store.records(key) == []  # sohbet hafızası da silindi
 
 
 def test_cleanup_runs_at_most_once_an_hour(monkeypatch):

@@ -1,6 +1,7 @@
 # Agent'ın kullanabileceği araçlar: web araması (Tavily), ClinVar sorgusu, Varbank rehberinde arama (RAG)
 # ve kullanıcıya soru sorma.
 
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langgraph.types import interrupt
 from tavily import TavilyClient
@@ -9,6 +10,7 @@ from app import knowledge
 from app.agent import clinvar
 from app.agent.prompts import WEB_CLOSE, WEB_OPEN
 from app.config import settings
+from app.memory import lookup as memory_lookup
 
 MAX_RESULTS = 3
 MAX_CONTENT_CHARS = 700
@@ -24,10 +26,14 @@ tavily = TavilyClient(api_key=settings.tavily_api_key.get_secret_value())
 # Docstring (""" """ içindeki metin) modele aracın açıklaması olarak gönderilir.
 # Model aracı ne zaman ve nasıl kullanacağına bu metne bakarak karar verir.
 @tool(response_format="content_and_artifact")
-def web_search(query: str):
+def web_search(query: str, config: RunnableConfig = None):
     """Search the web for information that is not in the user's data, such as what a gene,
     variant, disease or term means, or recent literature. Use a short keyword query.
     Never copy rows, sample names or identifiers from the user's table into the query."""
+    # config: LangGraph'ın verdiği ayarlar (sohbet kimliği burada). Modele gösterilmez.
+    remembered = memory_lookup.web_from_memory(config, query[:MAX_QUERY_CHARS])
+    if remembered:
+        return remembered
     response = tavily.search(query[:MAX_QUERY_CHARS], max_results=MAX_RESULTS, timeout=SEARCH_TIMEOUT_SECONDS)
 
     texts = []
@@ -43,13 +49,16 @@ def web_search(query: str):
 
 
 @tool(response_format="content_and_artifact")
-def clinvar_lookup(gene: str = "", protein_change: str = "", chromosome: str = "", position: str = "", clinvar_id: str = ""):
+def clinvar_lookup(gene: str = "", protein_change: str = "", chromosome: str = "", position: str = "", clinvar_id: str = "",
+                   config: RunnableConfig = None):
     """Look up the current ClinVar classification of a variant (pathogenic, benign, uncertain, review status,
     conditions). Give the gene symbol and the protein change in HGVS form (e.g. gene="ATP1A3",
     protein_change="p.Val333Asp"); add the GRCh38 chromosome and position (Varbank's Chr and Start columns)
     when available; or give a ClinVar ID from the VarInfo column (e.g. clinvar_id="128304").
     Use this instead of web_search for ClinVar questions. Never put patient or sample identifiers in the arguments."""
-    return clinvar.lookup(gene, protein_change, chromosome, position, clinvar_id)
+    args = {"gene": gene, "protein_change": protein_change, "chromosome": chromosome, "position": position,
+            "clinvar_id": clinvar_id}
+    return memory_lookup.clinvar_from_memory(config, args) or clinvar.lookup(**args)
 
 
 @tool(response_format="content_and_artifact")
@@ -67,6 +76,15 @@ def varbank_docs_search(query: str):
     # Panelde kaynak olarak bölüm başlıkları gösterilir (bağlantısı yok).
     sources = [{"title": f"Varbank guide: {r['heading']}"} for r in results]
     return text, sources
+
+
+@tool(response_format="content_and_artifact")
+def memory_search(query: str, config: RunnableConfig = None):
+    """Search what was already found earlier in THIS conversation (ClinVar lookups and web search results),
+    when the user refers back to it and it is not in the conversation memory block or the recent messages,
+    e.g. query="age of onset of alternating hemiplegia". Write a short English query. Use it before
+    web_search for things that may have been looked up earlier in this conversation."""
+    return memory_lookup.search_memory(config, query[:MAX_QUERY_CHARS])
 
 
 @tool

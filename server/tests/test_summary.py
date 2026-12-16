@@ -28,7 +28,7 @@ def use_summarizer(monkeypatch, model, trigger=50):
     provider = graph_module.Provider("claude", model, model, 100_000, append_only=True)
     monkeypatch.setattr(graph_module, "providers", [provider])
     monkeypatch.setattr(graph_module, "skip_until", {})
-    monkeypatch.setattr(settings, "summary_trigger_tokens", trigger)
+    monkeypatch.setattr(settings, "claude_summary_trigger_tokens", trigger)
 
 
 THINKING_REPLY = [{"type": "thinking", "thinking": "", "signature": "sig"}, {"type": "text", "text": "Cevap 3"}]

@@ -35,8 +35,13 @@ def test_delete_removes_the_conversation(monkeypatch, client):
     thread = new_thread()
     client.post("/chat", json={"thread_id": thread, "message": "Question"})
 
+    from app.memory import store
+
+    key = config_for(thread)["configurable"]["thread_id"]
+    store.add(key, "web", "saved earlier")
     assert client.delete(f"/threads/{thread}").status_code == 204
     assert graph.get_state(config_for(thread)).values == {}
+    assert store.records(key) == []  # sohbet hafızası da silindi
 
 
 def test_rate_limit_per_ip(monkeypatch, client):

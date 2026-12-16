@@ -42,6 +42,17 @@ uv run python -m app.knowledge "InhouseDB filter"   # prepare and run a sample s
 uv run python -m evals.retrieval_eval               # free retrieval check: expected section in the top 3
 ```
 
+## Conversation memory
+
+Facts learned during a conversation are kept in a per-conversation vector store (`app/memory/`), so the agent does not search or ask again for something it already found.
+
+- **What is saved (rule-based, no LLM call):** after each tool step the `remember` node saves `clinvar_lookup` results, each `web_search` result and `ask_user` answers. Other tools, tables and the model's own conclusions are not saved.
+- **Where:** `chat_memory` table in Postgres with pgvector (`DATABASE_URL`), or the SQLite file `MEMORY_DB` (default `memory.db`) without it. Each record has exact keys (gene, `GENE:p.Change`, HPO, ClinVar, OMIM) and an English text embedded with the same local model as the guide.
+- **How it is used:** the `recall` node adds the last `ask_user` answers and records matching the question's keys to the latest user message (only for that request; up to ~2000 tokens for Claude, 1500 Cloudflare, 300 Groq; text already in the history is not repeated). `web_search` and `clinvar_lookup` return a remembered result instead of calling Tavily/NCBI again for the same query. The `memory_search` tool does a semantic search (pgvector) with an English query.
+- **Lifetime:** deleted together with the conversation (7-day cleanup or `DELETE /threads/{id}`).
+- **Check the store against a database:** `uv run python -m app.memory` (writes, reads, searches and deletes a temporary conversation).
+- **Measure:** `uv run python -m evals.memory_scenario [--provider claude] [--trigger 1500] [--no-memory]` appends to `evals/memory_results.md`.
+
 ## HPO data packages
 
 There are two packages, stored in separate tables:
@@ -73,7 +84,7 @@ Unit tests use a fake LLM and fake search (no network, no quota).
 uv run python -m evals.run_evals
 ```
 
-Runs 13 scenarios against the real model and Tavily (uses quota) and writes `evals/results_<provider>.md`. `--provider claude` uses only Claude (spends credit); `--only <text>` runs matching scenarios.
+Runs 34 scenarios against the real model and Tavily (uses quota) and writes `evals/results_<provider>.md`. `--provider claude` uses only Claude (spends credit); `--only <text>` runs matching scenarios.
 
 ## Configuration
 
@@ -87,10 +98,11 @@ Runs 13 scenarios against the real model and Tavily (uses quota) and writes `eva
 | `NCBI_API_KEY` | Optional NCBI key for ClinVar lookups (10 instead of 3 requests per second) |
 | `EMBEDDING_MODEL`, `EMBEDDING_CACHE_DIR` | Local fastembed model for the Varbank guide (default `BAAI/bge-small-en-v1.5`); the Docker image downloads it to `/app/models` |
 | `ACCESS_KEY` | Shared key the extension must send (`Authorization: Bearer …`), ≥ 12 chars |
-| `MAX_HISTORY_TOKENS`, `CLOUDFLARE_MAX_HISTORY_TOKENS`, `CLAUDE_MAX_HISTORY_TOKENS` | History sent per model call (defaults 3000 for Groq's free 8K tokens/minute, 16000, 100000) |
-| `SUMMARY_TRIGGER_TOKENS` | When the conversation (without the latest table) passes this many tokens, older messages are replaced by a summary (default 12000) |
+| `MAX_HISTORY_TOKENS`, `CLOUDFLARE_MAX_HISTORY_TOKENS`, `CLAUDE_MAX_HISTORY_TOKENS` | History sent per model call (defaults 3000 for Groq's free 8K tokens/minute, 16000, 80000) |
+| `SUMMARY_TRIGGER_TOKENS`, `CLAUDE_SUMMARY_TRIGGER_TOKENS` | When the conversation (without the latest table) passes this many tokens, older messages are replaced by a summary. The first provider in `PROVIDER_ORDER` decides which one applies (defaults 14000, and 50000 when Claude is first) |
 | `CLAUDE_MONTHLY_BUDGET_USD` | Claude budget; when the estimated spending this month passes 80%, a warning is logged (default 40). `uv run python -m app.usage` prints this month's usage |
 | `USAGE_DB` | SQLite file for the usage log without `DATABASE_URL` (default `usage.db`) |
+| `MEMORY_ENABLED`, `MEMORY_DB` | Conversation memory on/off (default `true`; `false` also hides `memory_search`) and its SQLite file without `DATABASE_URL` (default `memory.db`) |
 | `DATABASE_URL` | Postgres (e.g. Neon) for conversations and the HPO package; if empty, SQLite files are used |
 | `CHECKPOINT_DB`, `HPO_DB` | SQLite files used without `DATABASE_URL` (defaults `checkpoints.db`, `hpo.db`) |
 | `ALLOWED_ORIGIN` | `chrome-extension://<id>` for CORS |
